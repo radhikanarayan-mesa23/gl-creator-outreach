@@ -1,6 +1,10 @@
 import { resendKey } from "./http";
 import { getRepo } from "./db";
 import type { Invitation, MessageKind } from "./types";
+import { statusTone } from "./emailHtml";
+
+export interface SummaryEvent { when: string; who: "GL" | "Creator"; label: string; text?: string }
+export interface SummaryDetail { inv: Invitation; events: SummaryEvent[] }
 import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, quote, stats, summaryTable } from "./emailHtml";
 
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
@@ -33,7 +37,27 @@ export interface OutgoingEmail {
   replyTo?: string;
 }
 
+const THREAD_KINDS: MessageKind[] = ["offer", "reminder", "clarify", "counter", "confirm", "decline", "holding"];
+const threadId = (invId: string) => `<thread-${invId}@gl-outreach.local>`;
+
+/** Keep every email to a creator in ONE mail thread: same subject ("Re: <offer subject>") plus References headers. */
+async function threaded(e: OutgoingEmail): Promise<{ subject: string; headers?: Record<string, string> }> {
+  if (!e.invitationId || !e.campaignId || !THREAD_KINDS.includes(e.kind)) return { subject: e.subject };
+  if (e.kind === "offer") return { subject: e.subject, headers: { "Message-ID": threadId(e.invitationId) } };
+  try {
+    const msgs = await getRepo().listMessages(e.campaignId);
+    const root = msgs.find((m) => m.invitation_id === e.invitationId && m.kind === "offer" && m.direction === "out");
+    if (!root?.subject) return { subject: e.subject };
+    const base = root.subject.replace(/^(re:\s*)+/i, "");
+    return { subject: `Re: ${base}`, headers: { "In-Reply-To": threadId(e.invitationId), References: threadId(e.invitationId) } };
+  } catch {
+    return { subject: e.subject };
+  }
+}
+
 export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const th = await threaded(e);
+  e = { ...e, subject: th.subject };
   let delivery = "mock";
   let providerId: string | undefined;
   let result: { ok: boolean; id?: string; error?: string } = { ok: true };
@@ -57,6 +81,7 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
           text: e.text,
           ...(e.html ? { html: e.html } : {}),
           ...(e.replyTo ? { reply_to: e.replyTo } : {}),
+          ...(th.headers ? { headers: th.headers } : {}),
         }),
         });
         if (res.status !== 429) break;
@@ -292,29 +317,53 @@ export const templates = {
         buttons([{ label: `Reply to ${(inv.creator_name || "creator").split(" ")[0]}`, href: `mailto:${inv.creator_email}?subject=${encodeURIComponent(`Re: [${inv.invite_id}] ${camp(inv)}`)}`, primary: true }]),
     }),
   }),
-  /** Final report. Text body is exactly the brief's lines. */
-  summary: (lines: string[]) => {
-    const n = (s: string) => lines.filter((l) => l.split("|")[1]?.trim() === s).length;
+  /** Final report: one email, the whole story per creator. First lines stay in the brief's plain format. */
+  summary: (lines: string[], details: SummaryDetail[] = []) => {
+    const n = (st: string) => lines.filter((l) => l.split("|")[1]?.trim() === st).length;
     const total = lines.reduce((acc, l) => { const f = Number(l.split("|")[2]?.trim()); return Number.isFinite(f) ? acc + f : acc; }, 0);
+    const names = [...new Set(details.map((d) => d.inv.campaign_name))].join(", ");
+    const subject = `[GL Creator Outreach] Summary${names ? `: ${names}` : ""} (${lines.length} of ${lines.length} settled)`;
+    const headline = (d: SummaryDetail) => {
+      const i = d.inv;
+      const st = i.status || "NO_RESPONSE";
+      const countered = d.events.some((e) => e.label.startsWith("Counter-offer"));
+      if (st === "CONFIRMED") return `Accepted at ${inr(i.agreed_fee ?? 0)}${countered ? " after negotiation" : ` (standard fee ${inr(i.standard_fee)})`}.`;
+      if (st === "DECLINED") return i.outcome_reason ? i.outcome_reason.replace(/\.$/, "") + "." : "Declined.";
+      if (st === "ESCALATED") return `Escalated to you: ${i.outcome_reason || "needs a manager decision"}`;
+      return "Unreplied: no response after the offer and one reminder.";
+    };
+    const text =
+      lines.join("\n") + "\n\n" +
+      details.map((d) => `${d.inv.invite_id} ${d.inv.creator_name} (${d.inv.status || "NO_RESPONSE"})\n${headline(d)}\n` + d.events.map((e) => `  ${e.when} - ${e.who}: ${e.label}${e.text ? ` - "${e.text.replace(/\s+/g, " ").slice(0, 300)}"` : ""}`).join("\n")).join("\n\n");
+    const story = (d: SummaryDetail) => {
+      const st = d.inv.status || "NO_RESPONSE";
+      const rows = d.events
+        .map((e, i) => `<tr><td style="padding:8px 10px 8px 0;${i ? "border-top:1px solid #d3ddf5;" : ""}font:600 12px/1.4 ui-monospace,Menlo,monospace;color:#3e4d7a;white-space:nowrap;vertical-align:top;">${esc(e.when)}</td><td style="padding:8px 0;${i ? "border-top:1px solid #d3ddf5;" : ""}font:15px/1.5 -apple-system,Segoe UI,sans-serif;color:#0a1740;"><b>${e.who === "Creator" ? "Creator" : "GL"}</b> &middot; ${esc(e.label)}${e.text ? `<div style="margin-top:4px;padding:8px 10px;border-radius:8px;background:#eaf0ff;font:14px/1.5 ui-monospace,Menlo,monospace;color:#1b2a5c;white-space:pre-wrap;">${esc(e.text.slice(0, 400))}</div>` : ""}</td></tr>`)
+        .join("");
+      return `<div style="margin:0 0 20px;border:1px solid #d3ddf5;border-radius:14px;padding:16px;">` +
+        `<div style="margin-bottom:8px;">${badge(st, statusTone(st))} <span style="font:600 14px ui-monospace,Menlo,monospace;color:#0a1740;margin-left:6px;">${esc(d.inv.invite_id)}</span> <b style="font:600 16px -apple-system,Segoe UI,sans-serif;color:#0a1740;">${esc(d.inv.creator_name)}</b></div>` +
+        `<div style="font:15px/1.5 -apple-system,Segoe UI,sans-serif;color:#1b2a5c;margin-bottom:10px;"><b>${esc(headline(d))}</b> Brief: ${esc(d.inv.campaign_name)}, ${esc(d.inv.deliverables || "")}. Standard ${inrH(d.inv.standard_fee)}, max ${inrH(d.inv.max_fee)}.</div>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></div>`;
+    };
     return {
-      subject: "Creator outreach summary",
-      text: lines.join("\n"),
+      subject,
+      text,
       html: layout({
-        audience: "manager", kicker: "Outreach summary", preheader: `${n("CONFIRMED")} confirmed, ${n("ESCALATED")} need your decision.`,
+        audience: "manager", kicker: "Outreach summary", preheader: `${n("CONFIRMED")} confirmed, ${n("DECLINED")} declined, ${n("ESCALATED")} escalated, ${n("NO_RESPONSE")} unreplied.`,
         body:
-          badge("All invitations settled", "good") + h(`Your campaign is accounted for`) +
-          p(`Every creator is either confirmed or clearly accounted for. Nobody is still being chased.`) +
+          badge("Campaign settled", "good") + h(`The full story, creator by creator`) +
+          p(`Every invitation has an outcome. Below is what happened with each creator, from the first offer to the final result.`) +
           stats([
             { n: n("CONFIRMED"), label: "Confirmed", tone: "good" },
             { n: n("DECLINED"), label: "Declined", tone: "bad" },
             { n: n("ESCALATED"), label: "Escalated", tone: "mid" },
-            { n: n("NO_RESPONSE"), label: "No reply", tone: "neutral" },
+            { n: n("NO_RESPONSE"), label: "Unreplied", tone: "neutral" },
           ]) +
-          summaryTable(lines) +
           (total ? p(`Total committed: <b style="font-family:'IBM Plex Mono',monospace;">${inrH(total)}</b>`) : "") +
-          (n("ESCALATED") ? callout(`${n("ESCALATED")} invitation(s) need your decision. Look for the <b>ESCALATION</b> emails.`, "mid") : "") +
-          `<div style="font:600 11px/1.4 -apple-system,Segoe UI,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7a6c4d;margin:0 0 8px;">Plain lines</div>` +
-          codeBlock(lines),
+          (n("ESCALATED") ? callout(`${n("ESCALATED")} invitation(s) need your decision. Reply to those creators directly.`, "mid") : "") +
+          details.map(story).join("") +
+          `<div style="font:600 11px/1.4 -apple-system,Segoe UI,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#3e4d7a;margin:0 0 8px;">At a glance</div>` +
+          summaryTable(lines) + codeBlock(lines),
       }),
     };
   },

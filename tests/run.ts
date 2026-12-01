@@ -94,7 +94,7 @@ async function test(name: string, fn: () => Promise<void>) {
     assert.ok(r.ok);
     const { campaign, invitations } = await startCampaign(r.roster!, "t.xlsx");
     assert.equal(repo.messages.filter((m) => m.kind === "offer").length, 6);
-    assert.ok(repo.messages.every((m) => m.subject!.startsWith("[INV-")));
+    assert.ok(repo.messages.every((m) => m.subject!.includes("[INV-")));
     const id = (x: string) => invitations.find((i) => i.invite_id === x)!.id;
 
     // INV-001: asks 12000 (within max) -> confirmed 12000
@@ -120,7 +120,7 @@ async function test(name: string, fn: () => Promise<void>) {
     // INV-006: silent -> reminder -> no response
     const t0 = Date.now();
     await tick(t0 + 31 * 60000);
-    assert.ok(repo.messages.some((m) => m.kind === "reminder" && m.subject!.startsWith("[INV-006]")));
+    assert.ok(repo.messages.some((m) => m.kind === "reminder" && m.subject!.includes("[INV-006]")));
     await tick(t0 + 31 * 60000 + 31 * 60000);
     const v = await campaignView(campaign.id);
     console.log(v!.summary.join("\n"));
@@ -134,7 +134,7 @@ async function test(name: string, fn: () => Promise<void>) {
     ]);
     const sum = repo.messages.filter((m) => m.kind === "summary");
     assert.equal(sum.length, 1);
-    assert.equal(sum[0].subject, "Creator outreach summary");
+    assert.ok(sum[0].subject!.startsWith("[GL Creator Outreach] Summary"));
   });
 
   await test("counter at max then accept -> confirmed at max; opt-out gets no email", async () => {

@@ -2,7 +2,7 @@ import { getRepo } from "./db";
 import { analyzeReply, stripQuoted } from "./ai";
 import { replyToFor, sendEmail, templates } from "./email";
 import type { ParsedRoster } from "./roster";
-import type { Campaign, FinalStatus, Invitation, ReplyAnalysis } from "./types";
+import type { Campaign, FinalStatus, Invitation, Message, ReplyAnalysis } from "./types";
 
 /**
  * PROCESSING step: the negotiation rules, in plain code.
@@ -268,6 +268,38 @@ export async function tick(now = Date.now()) {
   return report;
 }
 
+const LABEL: Partial<Record<string, string>> = {
+  offer: "Offer sent",
+  reminder: "Reminder sent (no reply yet)",
+  clarify: "Asked the creator to clarify",
+  counter: "Counter-offer sent",
+  confirm: "Confirmation sent",
+  decline: "Polite decline sent",
+  holding: "Holding reply sent (escalated to manager)",
+};
+const fmtWhen = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+/** Whole conversation with one creator, oldest first, for the manager summary. */
+export function storyOf(inv: Invitation, msgs: Message[]) {
+  const out: { when: string; who: "GL" | "Creator"; label: string; text?: string }[] = [];
+  const mine = msgs.filter((m) => m.invitation_id === inv.id && m.kind !== "escalation").sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const m of mine) {
+    if (m.direction === "in") {
+      const a = m.ai as { intent?: string; fee?: number | null; asks_exclusivity?: boolean; asks_usage_rights?: boolean } | null;
+      const bits = a ? [a.intent && `read as ${a.intent}`, a.fee ? `fee ${a.fee}` : "", a.asks_exclusivity ? "asks exclusivity" : "", a.asks_usage_rights ? "asks ad reuse" : ""].filter(Boolean) : [];
+      out.push({ when: fmtWhen(m.created_at), who: "Creator", label: `Replied${bits.length ? ` (${bits.join(", ")})` : ""}`, text: stripQuoted(m.body || "") || (m.body || "").trim() });
+    } else {
+      const label = LABEL[m.kind] || m.kind;
+      const fee = m.kind === "counter" ? ` at ${inv.max_fee}` : m.kind === "offer" ? ` at ${inv.standard_fee}` : "";
+      out.push({ when: fmtWhen(m.created_at), who: "GL", label: label.replace(/^(Offer sent|Counter-offer sent)$/, `$1${fee}`) });
+    }
+  }
+  if (inv.status === "ESCALATED") out.push({ when: "", who: "GL", label: `Escalated to you: ${inv.outcome_reason || "needs a decision"}` });
+  if (inv.status === "NO_RESPONSE") out.push({ when: "", who: "GL", label: "No reply after the offer and one reminder, closed as unreplied" });
+  return out;
+}
+
 export function summaryLine(inv: Invitation) {
   const status = inv.status || "NO_RESPONSE";
   const fee = status === "CONFIRMED" && inv.agreed_fee != null ? String(inv.agreed_fee) : "-";
@@ -292,11 +324,12 @@ export async function maybeFinishCampaign(campaignId: string): Promise<boolean> 
   }
   const allText: string[] = [];
   for (const [mgr, list] of byManager) {
-    const lines = list
-      .sort((a, b) => a.invite_id.localeCompare(b.invite_id, undefined, { numeric: true }))
-      .map(summaryLine);
+    list.sort((a, b) => a.invite_id.localeCompare(b.invite_id, undefined, { numeric: true }));
+    const lines = list.map(summaryLine);
     allText.push(lines.join("\n"));
-    await sendEmail({ ...templates.summary(lines), to: mgr, kind: "summary", campaignId });
+    const msgs = await repo.listMessages(campaignId);
+    const details = list.map((inv) => ({ inv, events: storyOf(inv, msgs) }));
+    await sendEmail({ ...templates.summary(lines, details), to: mgr, kind: "summary", campaignId });
   }
   await repo.updateCampaign(campaignId, { summary_text: allText.join("\n") });
   return true;
