@@ -55,11 +55,17 @@ export async function startCampaign(roster: ParsedRoster, fileName: string | nul
   const invitations = await repo.insertInvitations(rows);
 
   // Every creator is offered the standard fee on file.
+  const failed: { invite_id: string; email: string; error: string }[] = [];
   for (const inv of invitations) {
-    const t = templates.offer(inv);
-    await sendEmail({ ...t, to: inv.creator_email, kind: "offer", campaignId: campaign.id, invitationId: inv.id, replyTo: replyToFor(inv) });
+    try {
+      const t = templates.offer(inv);
+      const r = await sendEmail({ ...t, to: inv.creator_email, kind: "offer", campaignId: campaign.id, invitationId: inv.id, replyTo: replyToFor(inv) });
+      if (!r.ok) failed.push({ invite_id: inv.invite_id, email: inv.creator_email, error: r.error || "send failed" });
+    } catch (err) {
+      failed.push({ invite_id: inv.invite_id, email: inv.creator_email, error: (err as Error).message });
+    }
   }
-  return { campaign, invitations };
+  return { campaign, invitations, failed };
 }
 
 /** Tell the manager(s) the file is broken. Nothing goes to creators. */
@@ -176,7 +182,7 @@ export function decide(inv: Invitation, a: ReplyAnalysis, creatorText: string): 
 // 3. Handle an incoming reply
 // ---------------------------------------------------------------------------
 
-export async function handleReply(invitationId: string, rawText: string, meta: { from?: string; subject?: string; providerId?: string } = {}) {
+export async function handleReply(invitationId: string, rawText: string, meta: { from?: string; subject?: string; providerId?: string; messageId?: string } = {}) {
   const repo = getRepo();
   let inv = await repo.getInvitation(invitationId);
   if (!inv) return { ok: false, error: "Invitation not found" };
@@ -185,7 +191,7 @@ export async function handleReply(invitationId: string, rawText: string, meta: {
   if (inv.state === "final") {
     await repo.insertMessage({
       campaign_id: inv.campaign_id, invitation_id: inv.id, direction: "in", kind: "reply",
-      from_email: meta.from || inv.creator_email, subject: meta.subject || null, body: text, provider_id: meta.providerId || null,
+      from_email: meta.from || inv.creator_email, subject: meta.subject || null, body: text, provider_id: meta.providerId || null, delivery: meta.messageId ? `mid:${meta.messageId}` : null,
       ai: { note: `Ignored: invitation already ${inv.status}` },
     });
     return { ok: true, ignored: true, status: inv.status };
@@ -194,7 +200,7 @@ export async function handleReply(invitationId: string, rawText: string, meta: {
   const analysis = await analyzeReply(inv, text);
   await repo.insertMessage({
     campaign_id: inv.campaign_id, invitation_id: inv.id, direction: "in", kind: "reply",
-    from_email: meta.from || inv.creator_email, subject: meta.subject || null, body: text, provider_id: meta.providerId || null,
+    from_email: meta.from || inv.creator_email, subject: meta.subject || null, body: text, provider_id: meta.providerId || null, delivery: meta.messageId ? `mid:${meta.messageId}` : null,
     ai: analysis,
   });
 
@@ -336,7 +342,14 @@ export async function maybeFinishCampaign(campaignId: string): Promise<boolean> 
     } catch (err) {
       console.error("summary story failed, sending short summary", err);
     }
-    await sendEmail({ ...templates.summary(lines, details), to: mgr, kind: "summary", campaignId });
+    let tpl: ReturnType<typeof templates.summary>;
+    try {
+      tpl = templates.summary(lines, details);
+    } catch (err) {
+      console.error("summary template failed, sending plain summary", err);
+      tpl = { subject: "[GL Creator Outreach] Summary", text: lines.join("\n"), html: undefined as never };
+    }
+    await sendEmail({ ...tpl, to: mgr, kind: "summary", campaignId });
   }
   await repo.updateCampaign(campaignId, { summary_text: allText.join("\n") });
   return true;

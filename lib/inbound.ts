@@ -36,6 +36,8 @@ interface ReceivedEmail {
   text?: string | null;
   html?: string | null;
   received_for?: string[];
+  message_id?: string;
+  headers?: Record<string, string>;
 }
 
 async function fetchReceived(id: string): Promise<ReceivedEmail | null> {
@@ -73,7 +75,8 @@ export async function processReceivedEmail(emailId: string, hint?: Partial<Recei
 
   const inv = await resolveInvitation(to, subject, from);
   if (!inv) return { ok: true, unmatched: true, from, subject };
-  return handleReply(inv.id, body, { from, subject, providerId: emailId });
+  const messageId = full.message_id || full.headers?.["message-id"] || full.headers?.["Message-ID"];
+  return handleReply(inv.id, body, { from, subject, providerId: emailId, messageId });
 }
 
 /** Safety net if the webhook is missed: poll recent received emails. */

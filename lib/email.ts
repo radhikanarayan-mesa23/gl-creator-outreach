@@ -9,7 +9,7 @@ import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, q
 
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
 
-export const emailMode = () => (resendKey() ? "live" : "mock");
+export const emailMode = () => (resendKey() || (process.env.SMTP_USER && process.env.SMTP_PASS) ? "live" : "mock");
 const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <onboarding@resend.dev>";
 
 /** Address creators reply to. Plus-addressing lets us route each reply to its invitation. */
@@ -38,31 +38,75 @@ export interface OutgoingEmail {
 }
 
 const THREAD_KINDS: MessageKind[] = ["offer", "reminder", "clarify", "counter", "confirm", "decline", "holding"];
-const threadId = (invId: string) => `<thread-${invId}@gl-outreach.local>`;
+const rootId = (invId: string) => `<thread-${invId}@gl-outreach.local>`;
+const newId = () => `<${crypto.randomUUID()}@gl-outreach.local>`;
 
-/** Keep every email to a creator in ONE mail thread: same subject ("Re: <offer subject>") plus References headers. */
-async function threaded(e: OutgoingEmail): Promise<{ subject: string; headers?: Record<string, string> }> {
+/** Keep every email to a creator in ONE mail thread: same "Re:" subject + Message-ID / In-Reply-To / References. */
+async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?: string; inReplyTo?: string; references?: string }> {
   if (!e.invitationId || !e.campaignId || !THREAD_KINDS.includes(e.kind)) return { subject: e.subject };
-  if (e.kind === "offer") return { subject: e.subject, headers: { "Message-ID": threadId(e.invitationId) } };
+  if (e.kind === "offer") return { subject: e.subject, messageId: rootId(e.invitationId) };
   try {
-    const msgs = await getRepo().listMessages(e.campaignId);
-    const root = msgs.find((m) => m.invitation_id === e.invitationId && m.kind === "offer" && m.direction === "out");
+    const msgs = (await getRepo().listMessages(e.campaignId)).filter((m) => m.invitation_id === e.invitationId);
+    const root = msgs.find((m) => m.kind === "offer" && m.direction === "out");
     if (!root?.subject) return { subject: e.subject };
     const base = root.subject.replace(/^(re:\s*)+/i, "");
-    return { subject: `Re: ${base}`, headers: { "In-Reply-To": threadId(e.invitationId), References: threadId(e.invitationId) } };
+    const inbound = msgs.filter((m) => m.direction === "in" && m.delivery?.startsWith("mid:")).map((m) => m.delivery!.slice(4));
+    const last = inbound[inbound.length - 1];
+    return {
+      subject: `Re: ${base}`,
+      messageId: newId(),
+      inReplyTo: last || rootId(e.invitationId),
+      references: [rootId(e.invitationId), ...inbound].join(" "),
+    };
   } catch {
     return { subject: e.subject };
   }
 }
 
+const smtpConfigured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+const emailLive = () => !!resendKey() || smtpConfigured();
+const fromAddr = () => process.env.EMAIL_FROM || (smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
+
+async function sendViaSmtp(e: OutgoingEmail, th: Awaited<ReturnType<typeof threaded>>) {
+  const nodemailer = await import("nodemailer");
+  const t = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port: Number(process.env.SMTP_PORT || 465),
+    secure: Number(process.env.SMTP_PORT || 465) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  });
+  const info = await t.sendMail({
+    from: fromAddr(),
+    to: e.to,
+    subject: e.subject,
+    text: e.text,
+    html: e.html,
+    replyTo: e.replyTo,
+    messageId: th.messageId,
+    inReplyTo: th.inReplyTo,
+    references: th.references,
+  });
+  return info.messageId as string;
+}
+
 export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: string; error?: string }> {
   const th = await threaded(e);
   e = { ...e, subject: th.subject };
+  const useSmtp = smtpConfigured();
   let delivery = "mock";
   let providerId: string | undefined;
   let result: { ok: boolean; id?: string; error?: string } = { ok: true };
 
-  if (emailMode() === "live") {
+  if (useSmtp) {
+    try {
+      providerId = await sendViaSmtp(e, th);
+      delivery = "sent";
+      result = { ok: true, id: providerId };
+    } catch (err) {
+      delivery = `failed: ${(err as Error).message}`;
+      result = { ok: false, error: (err as Error).message };
+    }
+  } else if (emailMode() === "live") {
     try {
       // Resend allows ~2 requests/second: space calls out and retry on 429.
       let res: Response | null = null;
@@ -75,13 +119,17 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: FROM(),
+          from: fromAddr(),
           to: [e.to],
           subject: e.subject,
           text: e.text,
           ...(e.html ? { html: e.html } : {}),
           ...(e.replyTo ? { reply_to: e.replyTo } : {}),
-          ...(th.headers ? { headers: th.headers } : {}),
+          headers: {
+            ...(th.messageId ? { "Message-ID": th.messageId } : {}),
+            ...(th.inReplyTo ? { "In-Reply-To": th.inReplyTo } : {}),
+            ...(th.references ? { References: th.references } : {}),
+          },
         }),
         });
         if (res.status !== 429) break;
@@ -110,7 +158,7 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
       direction: "out",
       kind: e.kind,
       to_email: e.to,
-      from_email: FROM(),
+      from_email: fromAddr(),
       subject: e.subject,
       body: e.text,
       provider_id: providerId ?? null,

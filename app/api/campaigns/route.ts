@@ -90,14 +90,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { campaign, invitations } = await startCampaign(result.roster, fileName);
+    const { campaign, invitations, failed } = await startCampaign(result.roster, fileName);
     return json(
       {
         ok: true,
         status: "active",
         campaign_id: campaign.id,
         email_mode: emailMode(),
-        sent_to_creators: invitations.length,
+        sent_to_creators: invitations.length - failed.length,
+        delivery_failures: failed,
         invitations: invitations.map((i) => ({
           invite_id: i.invite_id,
           creator: i.creator_name,
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
           status: "PENDING",
         })),
         dashboard: `/campaigns/${campaign.id}`,
-        message: `Invites sent to ${invitations.length} creator(s). The manager gets one summary email when every invitation is settled.`,
+        message: failed.length ? `Sent to ${invitations.length - failed.length} of ${invitations.length} creator(s). ${failed.length} could not be delivered: ${failed[0].error}` : `Invites sent to ${invitations.length} creator(s). The manager gets one summary email when every invitation is settled.`,
       },
       201
     );
