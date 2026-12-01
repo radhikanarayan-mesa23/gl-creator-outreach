@@ -26,9 +26,9 @@ If they say yes but name a fee higher than the one on offer, intent is "counter"
 If they say yes and name a fee equal to or lower than the one on offer, intent is "accept" with that fee.
 If they both decline and ask not to be contacted, intent is "opt_out".`;
 
-export const FALLBACK_MODELS = ["google/gemini-2.5-flash", "anthropic/claude-haiku-4.5", "openai/gpt-4.1-mini"];
+export const FALLBACK_MODELS = ["google/gemini-3.8-flash", "anthropic/claude-haiku-4.5", "openai/gpt-4.1-mini"];
 
-export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
+export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 function userPrompt(inv: Invitation, replyText: string) {
   return (
