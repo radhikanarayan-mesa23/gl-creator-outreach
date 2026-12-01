@@ -228,12 +228,15 @@ class MemoryRepo implements Repo {
   }
 }
 
+/** The Neon connection string: DATABASE_URL, or the names Vercel's Neon integration creates. */
+export const dbUrl = () => process.env.DATABASE_URL || process.env.DATABASE_POSTGRES_URL || process.env.POSTGRES_URL || "";
+
 // Kept on globalThis so every route bundle shares one store (matters for the
 // in-memory fallback: Next gives each route its own module instance).
 const g = globalThis as unknown as { __glowleafRepo?: Repo };
 export function getRepo(): Repo {
   if (g.__glowleafRepo) return g.__glowleafRepo;
-  const url = process.env.DATABASE_URL;
+  const url = dbUrl();
   g.__glowleafRepo = url ? new NeonRepo(url) : new MemoryRepo();
   return g.__glowleafRepo;
 }
