@@ -1,4 +1,4 @@
--- Glowleaf creator outreach: database schema (Postgres / Supabase)
+-- GL creator outreach: database schema (Postgres on Neon). Run once in the Neon SQL editor.
 -- All tables are prefixed glowleaf_ and have RLS enabled with no policies,
 -- so only the server (service role key) can read or write them.
 

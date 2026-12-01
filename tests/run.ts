@@ -8,7 +8,7 @@ import { startCampaign, handleReply, tick, campaignView, reportFileProblem } fro
 import { extractFee } from "../lib/ai";
 
 delete process.env.RESEND_API_KEY;
-delete process.env.SUPABASE_URL;
+delete process.env.DATABASE_URL;
 
 type Sheet = { name: string; rows: unknown[][] };
 async function book(sheets: Sheet[]) {

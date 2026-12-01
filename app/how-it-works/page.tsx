@@ -18,7 +18,7 @@ const actors: { name: string; role: string; cells: (string | null)[] }[] = [
     cells: ["Cron tick every minute", null, "Loads std fee, max fee, offer, flags, brief", "Decides: confirm / counter once at max / polite no / clarify once / escalate / remind once / NO_RESPONSE", null, "Chooses the email template"],
   },
   {
-    name: "Database (Supabase)",
+    name: "Database (Neon)",
     role: "Keeps invitations, state and every email",
     cells: [null, "Stores invitations", "Thread history, negotiation state", null, null, "Summary lines"],
   },

@@ -10,11 +10,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#eef2ed",
+  themeColor: "#0c0c14",
 };
 
 // Apply a saved theme before paint so there's no flash.
-const themeInit = `try{var t=localStorage.getItem('pp-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+const themeInit = `try{var t=localStorage.getItem('pp-theme');document.documentElement.setAttribute('data-theme',t||'dark')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

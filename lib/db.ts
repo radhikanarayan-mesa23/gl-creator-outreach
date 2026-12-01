@@ -1,11 +1,10 @@
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { randomUUID } from "crypto";
 import type { Campaign, Invitation, Message } from "./types";
 
 /**
- * Storage layer. Uses Supabase (Postgres) when SUPABASE_URL and
- * SUPABASE_SERVICE_ROLE_KEY are set; otherwise an in-memory store
- * (used by the local test suite).
+ * Storage layer. Uses Neon (Postgres) when DATABASE_URL is set; otherwise an
+ * in-memory store (used by the local test suite and mock mode).
  */
 export interface Repo {
   createCampaign(c: Partial<Campaign>): Promise<Campaign>;
@@ -27,87 +26,101 @@ export interface Repo {
   markInboundSeen(emailId: string): Promise<boolean>;
 }
 
-class SupabaseRepo implements Repo {
-  constructor(private sb: SupabaseClient) {}
+/** Postgres on Neon, over HTTP (works on Vercel serverless). Tables: neon/schema.sql. */
+type Row = Record<string, unknown>;
+const JSON_COLS = new Set(["errors", "ai"]);
+const ident = (k: string) => {
+  if (!/^[a-z_][a-z0-9_]*$/.test(k)) throw new Error("Bad column name: " + k);
+  return k;
+};
 
-  private check<T>(res: { data: T; error: { message: string } | null }): T {
-    if (res.error) throw new Error("Database error: " + res.error.message);
-    return res.data;
+class NeonRepo implements Repo {
+  private sql: NeonQueryFunction<false, false>;
+  constructor(url: string) {
+    this.sql = neon(url);
+  }
+  private async q<T = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+    try {
+      return (await this.sql.query(text, params)) as T[];
+    } catch (e) {
+      throw new Error("Database error: " + (e as Error).message);
+    }
+  }
+  private val(k: string, v: unknown) {
+    return JSON_COLS.has(k) && v !== undefined && v !== null ? JSON.stringify(v) : v;
+  }
+  private insert(table: string, row: Row) {
+    const keys = Object.keys(row).filter((k) => row[k] !== undefined).map(ident);
+    const cols = keys.join(", ");
+    const ph = keys.map((k, i) => `$${i + 1}${JSON_COLS.has(k) ? "::jsonb" : ""}`).join(", ");
+    return { text: `insert into ${table} (${cols}) values (${ph}) returning *`, params: keys.map((k) => this.val(k, row[k])) };
+  }
+  private set(patch: Row, start = 1) {
+    const keys = Object.keys(patch).filter((k) => patch[k] !== undefined).map(ident);
+    return { clause: keys.map((k, i) => `${k} = $${i + start}${JSON_COLS.has(k) ? "::jsonb" : ""}`).join(", "), params: keys.map((k) => this.val(k, patch[k])) };
   }
 
   async createCampaign(c: Partial<Campaign>) {
-    return this.check(await this.sb.from("glowleaf_campaigns").insert(c).select().single()) as Campaign;
+    const i = this.insert("glowleaf_campaigns", c as Row);
+    return (await this.q(i.text, i.params))[0] as unknown as Campaign;
   }
   async updateCampaign(id: string, patch: Partial<Campaign>) {
-    this.check(await this.sb.from("glowleaf_campaigns").update(patch).eq("id", id));
+    const s = this.set(patch as Row, 2);
+    if (!s.clause) return;
+    await this.q(`update glowleaf_campaigns set ${s.clause} where id = $1`, [id, ...s.params]);
   }
   async getCampaign(id: string) {
-    return this.check(await this.sb.from("glowleaf_campaigns").select().eq("id", id).maybeSingle()) as Campaign | null;
+    return ((await this.q("select * from glowleaf_campaigns where id = $1", [id]))[0] as unknown as Campaign) ?? null;
   }
   async listCampaigns(limit = 25) {
-    return this.check(
-      await this.sb.from("glowleaf_campaigns").select().order("created_at", { ascending: false }).limit(limit)
-    ) as Campaign[];
+    return (await this.q("select * from glowleaf_campaigns order by created_at desc limit $1", [limit])) as unknown as Campaign[];
   }
   async claimCampaignForSummary(id: string) {
-    const now = new Date().toISOString();
-    const data = this.check(
-      await this.sb
-        .from("glowleaf_campaigns")
-        .update({ status: "completed", summary_sent_at: now, completed_at: now })
-        .eq("id", id)
-        .eq("status", "active")
-        .is("summary_sent_at", null)
-        .select("id")
-    ) as { id: string }[];
-    return data.length === 1;
+    const rows = await this.q(
+      "update glowleaf_campaigns set status = 'completed', summary_sent_at = now(), completed_at = now() where id = $1 and status = 'active' and summary_sent_at is null returning id",
+      [id]
+    );
+    return rows.length === 1;
   }
   async listActiveCampaigns() {
-    return this.check(await this.sb.from("glowleaf_campaigns").select().eq("status", "active")) as Campaign[];
+    return (await this.q("select * from glowleaf_campaigns where status = 'active'")) as unknown as Campaign[];
   }
   async insertInvitations(rows: Partial<Invitation>[]) {
-    return this.check(await this.sb.from("glowleaf_invitations").insert(rows).select()) as Invitation[];
+    const out: Invitation[] = [];
+    for (const r of rows) {
+      const i = this.insert("glowleaf_invitations", r as Row);
+      out.push((await this.q(i.text, i.params))[0] as unknown as Invitation);
+    }
+    return out;
   }
   async listInvitations(campaignId: string) {
-    return this.check(
-      await this.sb.from("glowleaf_invitations").select().eq("campaign_id", campaignId).order("invite_id")
-    ) as Invitation[];
+    return (await this.q("select * from glowleaf_invitations where campaign_id = $1 order by invite_id", [campaignId])) as unknown as Invitation[];
   }
   async getInvitation(id: string) {
-    return this.check(await this.sb.from("glowleaf_invitations").select().eq("id", id).maybeSingle()) as Invitation | null;
+    return ((await this.q("select * from glowleaf_invitations where id = $1", [id]))[0] as unknown as Invitation) ?? null;
   }
   async updateInvitation(id: string, version: number, patch: Partial<Invitation>) {
-    const data = this.check(
-      await this.sb
-        .from("glowleaf_invitations")
-        .update({ ...patch, version: version + 1 })
-        .eq("id", id)
-        .eq("version", version)
-        .select("id")
-    ) as { id: string }[];
-    return data.length === 1;
+    const s = this.set({ ...patch, version: version + 1 } as Row, 3);
+    const rows = await this.q(`update glowleaf_invitations set ${s.clause} where id = $1 and version = $2 returning id`, [id, version, ...s.params]);
+    return rows.length === 1;
   }
   async findOpenInvitations(inviteId: string | null, email: string | null) {
-    let q = this.sb.from("glowleaf_invitations").select().order("created_at", { ascending: false }).limit(20);
-    if (inviteId) q = q.ilike("invite_id", inviteId);
-    if (email) q = q.ilike("creator_email", email);
-    return this.check(await q) as Invitation[];
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (inviteId) { params.push(inviteId); where.push(`invite_id ilike $${params.length}`); }
+    if (email) { params.push(email); where.push(`creator_email ilike $${params.length}`); }
+    return (await this.q(`select * from glowleaf_invitations ${where.length ? "where " + where.join(" and ") : ""} order by created_at desc limit 20`, params)) as unknown as Invitation[];
   }
   async insertMessage(m: Partial<Message>) {
-    this.check(await this.sb.from("glowleaf_messages").insert(m));
+    const i = this.insert("glowleaf_messages", m as Row);
+    await this.q(i.text, i.params);
   }
   async listMessages(campaignId: string) {
-    return this.check(
-      await this.sb.from("glowleaf_messages").select().eq("campaign_id", campaignId).order("created_at")
-    ) as Message[];
+    return (await this.q("select * from glowleaf_messages where campaign_id = $1 order by created_at", [campaignId])) as unknown as Message[];
   }
   async markInboundSeen(emailId: string) {
-    const res = await this.sb.from("glowleaf_inbound_seen").insert({ email_id: emailId });
-    if (res.error) {
-      if (res.error.code === "23505") return false; // duplicate
-      throw new Error("Database error: " + res.error.message);
-    }
-    return true;
+    const rows = await this.q("insert into glowleaf_inbound_seen (email_id) values ($1) on conflict do nothing returning email_id", [emailId]);
+    return rows.length === 1;
   }
 }
 
@@ -220,12 +233,8 @@ class MemoryRepo implements Repo {
 const g = globalThis as unknown as { __glowleafRepo?: Repo };
 export function getRepo(): Repo {
   if (g.__glowleafRepo) return g.__glowleafRepo;
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  g.__glowleafRepo =
-    url && key
-      ? new SupabaseRepo(createClient(url, key, { auth: { persistSession: false } }))
-      : new MemoryRepo();
+  const url = process.env.DATABASE_URL;
+  g.__glowleafRepo = url ? new NeonRepo(url) : new MemoryRepo();
   return g.__glowleafRepo;
 }
 

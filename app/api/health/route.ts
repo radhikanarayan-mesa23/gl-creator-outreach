@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     email_from: process.env.EMAIL_FROM || null,
     inbound_domain: process.env.INBOUND_DOMAIN || null,
     ai: process.env.OPENROUTER_API_KEY ? `openrouter:${process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini"}` : "fallback-rules",
-    database: process.env.SUPABASE_URL ? "supabase" : "memory",
+    database: process.env.DATABASE_URL ? "neon" : "memory",
     timers_minutes: timers(),
   };
   if (req.nextUrl.searchParams.get("deep") === "1") {

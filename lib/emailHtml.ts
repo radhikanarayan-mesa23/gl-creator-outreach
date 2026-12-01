@@ -12,22 +12,22 @@ export const esc = (s: unknown) =>
     .replace(/"/g, "&quot;");
 
 const C = {
-  base: "#eef2ed",
+  base: "#e4e4ec",
   card: "#ffffff",
-  ink: "#0f1f18",
-  ink2: "#26372e",
-  muted: "#4a5a52",
-  line: "#d5e0d7",
-  gold: "#1b5e43",
-  goldLight: "#1b5e43",
-  goldDeep: "#1b5e43",
+  ink: "#0c0c14",
+  ink2: "#2a2a3a",
+  muted: "#4f4f63",
+  line: "#ddd9e3",
+  gold: "#642444",
+  goldLight: "#642444",
+  goldDeep: "#642444",
   black: "#0b0b0b",
-  soft: "#d5e6da",
+  soft: "#ead6e0",
   good: "#137a55", goodBg: "#e3f3ea",
   mid: "#a85a0c", midBg: "#fbeedd",
   bad: "#b3263b", badBg: "#fbe6e9",
   info: "#2a5bb8", infoBg: "#e6edf9",
-  neutral: "#4f5a54", neutralBg: "#dde3de",
+  neutral: "#4a4a5a", neutralBg: "#d9d9e4",
 };
 const SANS = `'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const DISPLAY = `'Bricolage Grotesque','Avenir Next','Segoe UI',Helvetica,Arial,sans-serif`;
@@ -35,7 +35,7 @@ const MONO = `'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 
 export type Tone = "good" | "mid" | "bad" | "info" | "neutral" | "brand";
 const toneColors = (t: Tone) =>
-  t === "good" ? [C.good, C.goodBg] : t === "mid" ? [C.mid, C.midBg] : t === "bad" ? [C.bad, C.badBg] : t === "info" ? [C.info, C.infoBg] : t === "neutral" ? [C.neutral, C.neutralBg] : ["#1b5e43", C.soft];
+  t === "good" ? [C.good, C.goodBg] : t === "mid" ? [C.mid, C.midBg] : t === "bad" ? [C.bad, C.badBg] : t === "info" ? [C.info, C.infoBg] : t === "neutral" ? [C.neutral, C.neutralBg] : ["#642444", C.soft];
 
 export const statusTone = (s: string): Tone =>
   s === "CONFIRMED" ? "good" : s === "DECLINED" ? "bad" : s === "ESCALATED" ? "mid" : s === "NO_RESPONSE" ? "neutral" : "brand";
@@ -108,7 +108,7 @@ ${rows}</table>`;
 
 /** Plain lines block, exactly as the brief formats them. */
 export function codeBlock(lines: string[]) {
-  return `<div style="margin:0 0 22px;padding:16px 18px;border-radius:12px;background:#0f1f18;color:#e6f3ea;border:0;font:14px/1.8 ${MONO};white-space:pre;overflow-x:auto;">${lines.map(esc).join("<br>")}</div>`;
+  return `<div style="margin:0 0 22px;padding:16px 18px;border-radius:12px;background:#0c0c14;color:#ece6f1;border:0;font:14px/1.8 ${MONO};white-space:pre;overflow-x:auto;">${lines.map(esc).join("<br>")}</div>`;
 }
 
 /** Row of small stat tiles. */
@@ -135,31 +135,31 @@ export function layout(o: { preheader: string; kicker: string; inviteId?: string
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 body{margin:0;padding:0;}
-a{color:#1b5e43;}
+a{color:#642444;}
 @media (max-width:620px){ .wrap{padding:12px 8px !important;} .pad{padding:24px 20px !important;} .h{font-size:22px !important;} }
 @media (prefers-color-scheme:dark){
-  .card{background:#16201b !important;border-color:#1f2c26 !important;}
-  .card p,.card td,.card div{color:#e9f0eb !important;}
-  .h{color:#7bd3a5 !important;}
-  .facts{background:#1f2c26 !important;border-color:#1f2c26 !important;}
+  .card{background:#16111d !important;border-color:#211528 !important;}
+  .card p,.card td,.card div{color:#f4f2f7 !important;}
+  .h{color:#e3a3c2 !important;}
+  .facts{background:#211528 !important;border-color:#211528 !important;}
 }
 </style>
 </head>
-<body style="margin:0;padding:0;background:${C.base};" bgcolor="#eef2ed">
+<body style="margin:0;padding:0;background:${C.base};" bgcolor="#e4e4ec">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${esc(o.preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" bgcolor="#eef2ed" style="background:${C.base};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" bgcolor="#e4e4ec" style="background:${C.base};">
 <tr><td align="center" class="wrap" style="padding:32px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-    <tr><td bgcolor="#1b5e43" style="border-radius:4px 4px 0 0;background:#1b5e43;border:0;padding:22px 32px;">
+    <tr><td bgcolor="#642444" style="border-radius:4px 4px 0 0;background:#642444;border:0;padding:22px 32px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         <td style="font:700 20px/1 ${DISPLAY};color:#ffffff;letter-spacing:.02em;">GL</td>
-        <td align="right" style="font:600 11px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:#d5e6da;">${esc(o.kicker)}</td>
+        <td align="right" style="font:600 11px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:#ead6e0;">${esc(o.kicker)}</td>
       </tr></table>
     </td></tr>
     <tr><td class="card pad" style="background:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 4px 4px;padding:32px;">
       ${o.body}
     </td></tr>
-    <tr><td class="foot" align="center" style="padding:20px 12px 0;font:12.5px/1.6 ${SANS};color:#4a5a52;">
+    <tr><td class="foot" align="center" style="padding:20px 12px 0;font:12.5px/1.6 ${SANS};color:#4f4f63;">
       ${o.inviteId ? `Reference <span style="font-family:${MONO};font-weight:600;">${esc(o.inviteId)}</span>. Keep it in the subject when you reply.<br>` : ""}
       ${o.audience === "creator" ? "GL Skincare · Mumbai · Creator partnerships" : "GL creator outreach · automated report for the brand manager"}
     </td></tr>

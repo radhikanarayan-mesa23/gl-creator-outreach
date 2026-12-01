@@ -1,20 +1,19 @@
 import Uploader from "./uploader";
 import RecentCampaigns from "./recent";
+import CreatorCommunityArc from "@/components/ui/creator-community-arc";
 
 export const dynamic = "force-dynamic";
 
 export default function Home() {
   return (
     <>
-      <section className="hero">
-        <h1>Every creator, <span>settled by lunch.</span></h1>
-        <p className="lead">
-          Upload the campaign roster once. GL emails each creator their standard fee, negotiates inside the
-          approved max, chases non-replies once, and sends anything off-brief to you. One summary arrives when every
-          invitation is settled.
-        </p>
-      </section>
-      <div className="grid2">
+      <CreatorCommunityArc
+        headline="Every creator, settled by lunch."
+        subheadline="Upload the campaign roster once. GL emails each creator their standard fee, negotiates inside the approved max, chases non-replies once, and sends anything off-brief to you."
+        ctaLabel="Upload a Roster"
+        ctaHref="#upload"
+      />
+      <div className="grid2" id="upload" style={{ marginTop: 120 }}>
         <section className="glass card rise" aria-labelledby="up-h">
           <Uploader />
         </section>

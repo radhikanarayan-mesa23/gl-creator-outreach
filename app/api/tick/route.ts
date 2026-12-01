@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Runs every minute (Supabase pg_cron) and whenever the dashboard is open. Idempotent. */
+/** Runs every minute (an external pinger; see README) and whenever the dashboard is open. Idempotent. */
 async function run() {
   try {
     const inbound = await pollReceived().catch((e) => [{ ok: false, error: (e as Error).message }]);

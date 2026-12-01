@@ -48,12 +48,12 @@ Excel workbook with two sheets (see `public/GL_Input_Template.xlsx`):
 | GET | `/api/campaigns/:id` | Invitations, email log, summary lines (`?format=text` for plain lines) |
 | POST | `/api/simulate-reply` | `{campaign_id, invite_id, text}`: feed a creator reply without real email |
 | POST | `/api/inbound` | Resend `email.received` webhook |
-| GET/POST | `/api/tick` | Reminders, timeouts, summary (runs every minute via Supabase pg_cron) |
+| GET/POST | `/api/tick` | Reminders, timeouts, summary (call it every minute from an external pinger) |
 | GET | `/api/health` | Mode check |
 
 ## Stack
 
-Next.js 15 (App Router) on Vercel · Supabase Postgres · Resend (send + receive) · OpenRouter LLM · exceljs.
+Next.js 15 (App Router) on Vercel · Neon Postgres · Resend (send + receive) · OpenRouter LLM · exceljs.
 
 Replies are routed by plus-addressed reply-to (`reply+<invitation-uuid>@inbound-domain`), with a fallback match on `[INV-xxx]` in the subject plus the sender address.
 
@@ -68,4 +68,4 @@ npm test                     # in-memory test suite (valid + invalid rosters, fu
 
 Timers are configurable: `REMINDER_AFTER_MIN` (default 30), `FINAL_WAIT_MIN` (30), `CAMPAIGN_DEADLINE_MIN` (115). With the defaults, everything is settled within two hours of upload.
 
-Database schema: `supabase/schema.sql`.
+Database schema: `neon/schema.sql` (run it once in the Neon SQL editor, set `DATABASE_URL`).
