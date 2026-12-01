@@ -4,6 +4,7 @@ import { timers } from "@/lib/engine";
 import { json, resendKey } from "@/lib/http";
 import { FALLBACK_MODELS, GEMINI_MODEL } from "@/lib/ai";
 import { dbUrl } from "@/lib/db";
+import { gmailCheck, gmailConfigured } from "@/lib/gmail";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
     database: dbUrl() ? "neon" : "memory",
     timers_minutes: timers(),
   };
+  out.gmail = gmailConfigured() ? ((await gmailCheck()) ?? "ok") : "not configured";
   if (req.nextUrl.searchParams.get("deep") === "1") {
     if (resendKey()) {
       try {

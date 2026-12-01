@@ -25,9 +25,15 @@ async function accessToken(): Promise<string> {
     }),
   });
   const d = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
-  if (!res.ok || !d.access_token) throw new Error(`Gmail auth failed: ${d.error_description || d.error || res.status}`);
+  if (!res.ok || !d.access_token) throw new Error(`Gmail auth failed: ${d.error || res.status}${d.error_description ? ` (${d.error_description})` : ""}`);
   cached = { token: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 };
   return cached.token;
+}
+
+/** Token check only (sends nothing): returns null if Gmail credentials work, else the reason. */
+export async function gmailCheck(): Promise<string | null> {
+  if (!gmailConfigured()) return "not configured";
+  try { await accessToken(); return null; } catch (e) { return (e as Error).message; }
 }
 
 const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
