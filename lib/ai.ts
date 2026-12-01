@@ -44,22 +44,33 @@ function parseJson(content: string) {
   return JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1));
 }
 
-/** Google Gemini, called directly with GEMINI_API_KEY. */
+/** Google Gemini, called directly with GEMINI_API_KEY. Retries twice (1s, 2s backoff) on 429/5xx. */
 async function viaGemini(key: string, inv: Invitation, replyText: string): Promise<ReplyAnalysis> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL()}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt(inv, replyText) }] }],
-      generationConfig: { temperature: 0, responseMimeType: "application/json" },
-    }),
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: userPrompt(inv, replyText) }] }],
+    generationConfig: { temperature: 0, responseMimeType: "application/json" },
   });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const content = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  return normalise(parseJson(content), "ai");
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL()}:generateContent`;
+  let lastErr = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * attempt));
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      signal: AbortSignal.timeout(8000),
+      body,
+    }).catch((e: Error) => e);
+    if (res instanceof Error) { lastErr = res.message; continue; }
+    if (res.ok) {
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const content = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+      return normalise(parseJson(content), "ai");
+    }
+    lastErr = `Gemini HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`;
+    if (res.status !== 429 && res.status < 500) break; // permanent error: do not retry
+  }
+  throw new Error(lastErr);
 }
 
 /** OpenRouter, with fallback models, called with OPENROUTER_API_KEY. */
