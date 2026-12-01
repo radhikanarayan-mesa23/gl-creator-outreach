@@ -255,7 +255,7 @@ export function CreatorCommunityArc({
 
   return (
     <MotionConfig reducedMotion="user">
-      <section aria-label="How GL Creator Outreach works" className={cn("relative mx-auto w-full max-w-6xl overflow-hidden rounded-2xl bg-card px-4 py-10 sm:px-8 sm:py-14", className)}>
+      <section aria-label="How GL Creator Outreach works" className={cn("hero-aura relative mx-auto w-full max-w-6xl overflow-hidden rounded-2xl px-4 py-10 sm:px-8 sm:py-14", className)}>
         {/* Desktop and tablet: concentric orbital stage */}
         <div className="relative mx-auto hidden aspect-[820/400] w-full max-w-3xl sm:block">
           <svg viewBox="0 0 820 400" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full text-foreground/25">

@@ -123,6 +123,41 @@ h2.section { font-size: clamp(28px, 4vw, 44px); margin: 120px 0 24px; }
 .drop .ico { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: 26px; }
 .drop.has .ico { animation: pop .4s var(--ease); }
 .drop b { display: block; font-size: 20px; letter-spacing: -0.01em; }
+/* ---- hero: blue gradient field with a soft white light streak (Aura look) ----
+   The hero is always a blue field with light type, in both themes, so the
+   colour tokens are re-pointed inside it. */
+.hero-aura {
+  --ink: #ffffff; --ink-2: #e6eeff; --muted: #c9d8ff;
+  --surface: #12276b; --surface-2: rgba(255, 255, 255, 0.14);
+  --accent: #ffffff; --accent-ink: #0a1740; --accent-text: #ffffff; --accent-soft: rgba(255, 255, 255, 0.2);
+  --glow-a: #ffffff; --glow-b: #8fb4ff; --focus: #ffffff;
+  color: #fff;
+  background:
+    radial-gradient(110% 80% at 100% 0%, #5b95f7 0%, rgba(91, 149, 247, 0) 58%),
+    radial-gradient(80% 60% at 0% 100%, #16348f 0%, rgba(22, 52, 143, 0) 62%),
+    linear-gradient(160deg, #2c4fb4 0%, #2f5dd6 42%, #20409f 100%);
+}
+.hero-aura > * { position: relative; z-index: 1; }
+.hero-aura::before, .hero-aura::after { content: ""; position: absolute; pointer-events: none; z-index: 0; }
+/* white light streak, top right */
+.hero-aura::before {
+  top: -22%; right: -8%; width: 56%; height: 66%;
+  background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.55) 52%, rgba(255,255,255,0) 72%);
+  filter: blur(28px); transform: rotate(8deg); animation: aura-drift 14s ease-in-out infinite alternate;
+}
+/* pale curve, bottom left */
+.hero-aura::after {
+  left: -16%; bottom: -44%; width: 44%; height: 56%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(214, 228, 255, .6), rgba(214, 228, 255, 0));
+  filter: blur(8px); animation: aura-drift2 18s ease-in-out infinite alternate;
+}
+@keyframes aura-drift { to { transform: rotate(8deg) translate3d(-5%, 4%, 0); } }
+@keyframes aura-drift2 { to { transform: translate3d(6%, -6%, 0); } }
+.hero-aura h1 { text-shadow: 0 1px 0 rgba(10, 23, 64, .12); }
+/* a soft navy panel behind the form keeps small text readable over the light streak */
+.hero-aura #upload { background: rgba(10, 23, 64, .42); padding: 24px; border-radius: 10px; }
+.hero-aura [role="tab"]:not([aria-selected="true"]) { background: rgba(10, 23, 64, .38); color: #e6eeff; }
+
 /* ---- upload box: a glow line that travels around the border ---- */
 :root { --glow-a: #a9c4ff; --glow-b: #3f73e6; }
 :root[data-theme="light"] { --glow-a: #2f5dd6; --glow-b: #7fa8ff; }
