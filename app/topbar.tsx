@@ -25,6 +25,7 @@ export default function TopBar() {
       </a>
       <nav className="nav" aria-label="Main">
         <a href="/" aria-current={path === "/" ? "page" : undefined}>Upload</a>
+        <a href="/status" aria-current={path === "/status" ? "page" : undefined}>Status</a>
         <a href="/how-it-works" aria-current={path === "/how-it-works" ? "page" : undefined}><span className="long">How it works</span><span className="short">How</span></a>
         <button className="icon-btn" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title="Toggle theme">
           <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
