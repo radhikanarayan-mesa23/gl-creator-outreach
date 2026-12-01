@@ -291,6 +291,11 @@ export function storyOf(inv: Invitation, msgs: Message[]) {
   const out: { when: string; who: "GL" | "Creator"; label: string; text?: string }[] = [];
   const mine = msgs.filter((m) => m.invitation_id === inv.id && m.kind !== "escalation").sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   for (const m of mine) {
+    if (m.kind === "bounce" && m.direction === "in") {
+      out.push({ when: fmtWhen(m.created_at), who: "GL", label: "Email could not be delivered", text: m.body || "" });
+      continue;
+    }
+    if (m.kind === "bounce") continue;
     if (m.direction === "in") {
       const a = m.ai as { intent?: string; fee?: number | null; asks_exclusivity?: boolean; asks_usage_rights?: boolean } | null;
       const bits = a ? [a.intent && `read as ${a.intent}`, a.fee ? `fee ${a.fee}` : "", a.asks_exclusivity ? "asks exclusivity" : "", a.asks_usage_rights ? "asks ad reuse" : ""].filter(Boolean) : [];
@@ -302,8 +307,43 @@ export function storyOf(inv: Invitation, msgs: Message[]) {
     }
   }
   if (inv.status === "ESCALATED") out.push({ when: "", who: "GL", label: `Escalated to you: ${inv.outcome_reason || "needs a decision"}` });
-  if (inv.status === "NO_RESPONSE") out.push({ when: "", who: "GL", label: "No reply after the offer and one reminder, closed as unreplied" });
+  if (inv.status === "NO_RESPONSE" && !inv.outcome_reason?.startsWith("Email bounced")) out.push({ when: "", who: "GL", label: "No reply after the offer and one reminder, closed as unreplied" });
   return out;
+}
+
+const HARD_FAILS = new Set(["hard_bounce", "blocked", "invalid_email", "invalid", "error", "hardbounce"]);
+const SOFT_FAILS = new Set(["soft_bounce", "softbounce"]);
+
+/** Brevo told us an email to a creator could not be delivered. Record it, close the invitation, tell the manager. */
+export async function handleDeliveryFailure(event: string, email: string, subject: string, reason: string) {
+  const ev = event.toLowerCase();
+  const hard = HARD_FAILS.has(ev);
+  if (!hard && !SOFT_FAILS.has(ev)) return { ignored: true, event };
+  const inviteId = subject.match(/\[\s*(INV-[A-Za-z0-9_-]+)\s*\]/i)?.[1];
+  if (!inviteId) return { ignored: true, reason: "no invite id in subject" };
+  const repo = getRepo();
+  const open = (await repo.findOpenInvitations(inviteId, email)).filter((i) => i.state !== "final");
+  const why = reason ? reason.slice(0, 200) : ev === "hard_bounce" ? "the mailbox does not exist" : ev.replace(/_/g, " ");
+  let handled = 0;
+  for (const inv of open) {
+    await repo.insertMessage({
+      campaign_id: inv.campaign_id, invitation_id: inv.id, direction: "in", kind: "bounce",
+      from_email: email, subject, body: `Email not delivered (${ev}): ${why}`,
+    });
+    if (!hard) continue;
+    const ok = await repo.updateInvitation(inv.id, inv.version, finalPatch("NO_RESPONSE", `Email bounced: ${why}`));
+    if (!ok) continue;
+    handled++;
+    const camp = inv.campaign_name;
+    await sendEmail({
+      to: inv.manager_email,
+      subject: `[${inv.invite_id}] Email not delivered: ${camp}`,
+      text: `The offer email to ${inv.creator_name} <${email}> for "${camp}" could not be delivered (${why}).\n\nPlease check the address in the roster and upload a corrected one. This invitation has been closed as NO_RESPONSE.\n\n- GL creator outreach`,
+      kind: "bounce", campaignId: inv.campaign_id, invitationId: inv.id,
+    });
+    await maybeFinishCampaign(inv.campaign_id);
+  }
+  return { event: ev, invite: inviteId, matched: open.length, closed: handled };
 }
 
 export function summaryLine(inv: Invitation) {

@@ -405,6 +405,7 @@ export const templates = {
       if (st === "CONFIRMED") return `Accepted at ${inr(i.agreed_fee ?? 0)}${countered ? " after negotiation" : ` (standard fee ${inr(i.standard_fee)})`}.`;
       if (st === "DECLINED") return i.outcome_reason ? i.outcome_reason.replace(/\.$/, "") + "." : "Declined.";
       if (st === "ESCALATED") return `Escalated to you: ${i.outcome_reason || "needs a manager decision"}`;
+      if (i.outcome_reason?.startsWith("Email bounced")) return `Never reached: ${i.outcome_reason.replace("Email bounced: ", "the email bounced, ")}.`;
       return "Unreplied: no response after the offer and one reminder.";
     };
     const text =

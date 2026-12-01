@@ -49,6 +49,7 @@ export type MessageKind =
   | "holding"
   | "escalation"
   | "summary"
+  | "bounce"
   | "file_error"
   | "reply";
 

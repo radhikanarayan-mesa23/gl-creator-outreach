@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import assert from "node:assert/strict";
 import { MemoryRepo, setRepo } from "../lib/db";
 import { parseRosterBuffer } from "../lib/roster";
-import { startCampaign, handleReply, tick, campaignView, reportFileProblem } from "../lib/engine";
+import { startCampaign, handleDeliveryFailure, handleReply, tick, campaignView, reportFileProblem } from "../lib/engine";
 import { extractFee } from "../lib/ai";
 
 delete process.env.RESEND_API_KEY;
@@ -161,6 +161,21 @@ async function test(name: string, fn: () => Promise<void>) {
     const res = await handleReply(invitations[0].id, "Yes, confirmed! Excited to work with GL.");
     assert.equal(res.status, "CONFIRMED");
     assert.equal((await repo.getInvitation(invitations[0].id))!.agreed_fee, 10000);
+  });
+
+  await test("bounce webhook closes the invitation and tells the manager", async () => {
+    const repo = new MemoryRepo();
+    setRepo(repo);
+    const r = await parseRosterBuffer(await book([{ name: "Creators", rows: creators }, { name: "Invitations", rows: [IH, inv("INV-001", "C001")] }]));
+    const { invitations } = await startCampaign(r.roster!, "t.xlsx");
+    const offer = repo.messages.find((m) => m.kind === "offer")!;
+    const res = await handleDeliveryFailure("hard_bounce", "riya@example.com", offer.subject!, "mailbox does not exist");
+    assert.equal((res as { closed?: number }).closed, 1);
+    const after = await repo.getInvitation(invitations[0].id);
+    assert.equal(after!.status, "NO_RESPONSE");
+    assert.ok(after!.outcome_reason!.startsWith("Email bounced"));
+    assert.ok(repo.messages.some((m) => m.kind === "bounce" && m.direction === "out" && m.to_email === "manager@example.com"));
+    assert.ok(repo.messages.some((m) => m.kind === "summary"));
   });
 
   console.log(`\n${passed} tests passed`);
