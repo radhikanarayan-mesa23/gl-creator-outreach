@@ -9,7 +9,7 @@ import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, q
 
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
 
-export const emailMode = () => (resendKey() || (process.env.SMTP_USER && process.env.SMTP_PASS) ? "live" : "mock");
+export const emailMode = () => (resendKey() || brevoKey() || (process.env.SMTP_USER && process.env.SMTP_PASS) ? "live" : "mock");
 const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <onboarding@resend.dev>";
 
 /** Address creators reply to. Plus-addressing lets us route each reply to its invitation. */
@@ -63,9 +63,36 @@ async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?
   }
 }
 
+const brevoKey = () => process.env.BREVO_API_KEY || "";
 const smtpConfigured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
-const emailLive = () => !!resendKey() || smtpConfigured();
-const fromAddr = () => process.env.EMAIL_FROM || (smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
+
+const fromAddr = () => process.env.EMAIL_FROM || (brevoKey() && process.env.BREVO_SENDER ? `GL Partnerships <${process.env.BREVO_SENDER}>` : smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
+
+/** Brevo transactional API: sends from one verified sender address to ANY recipient (no domain needed). */
+async function sendViaBrevo(e: OutgoingEmail, th: Awaited<ReturnType<typeof threaded>>) {
+  const m = fromAddr().match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  const sender = { name: m?.[1] || "GL Partnerships", email: process.env.BREVO_SENDER || m?.[2] || fromAddr() };
+  const headers: Record<string, string> = {};
+  if (th.messageId) headers["Message-ID"] = th.messageId;
+  if (th.inReplyTo) headers["In-Reply-To"] = th.inReplyTo;
+  if (th.references) headers["References"] = th.references;
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": brevoKey(), "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: e.to }],
+      subject: e.subject,
+      textContent: e.text,
+      ...(e.html ? { htmlContent: e.html } : {}),
+      ...(e.replyTo ? { replyTo: { email: e.replyTo } } : {}),
+      ...(Object.keys(headers).length ? { headers } : {}),
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { messageId?: string; message?: string };
+  if (!res.ok) throw new Error(data.message || `Brevo HTTP ${res.status}`);
+  return data.messageId || "brevo";
+}
 
 async function sendViaSmtp(e: OutgoingEmail, th: Awaited<ReturnType<typeof threaded>>) {
   const nodemailer = await import("nodemailer");
@@ -97,9 +124,9 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
   let providerId: string | undefined;
   let result: { ok: boolean; id?: string; error?: string } = { ok: true };
 
-  if (useSmtp) {
+  if (useSmtp || brevoKey()) {
     try {
-      providerId = await sendViaSmtp(e, th);
+      providerId = useSmtp ? await sendViaSmtp(e, th) : await sendViaBrevo(e, th);
       delivery = "sent";
       result = { ok: true, id: providerId };
     } catch (err) {
