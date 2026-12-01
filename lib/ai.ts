@@ -28,45 +28,79 @@ If they both decline and ask not to be contacted, intent is "opt_out".`;
 
 export const FALLBACK_MODELS = ["google/gemini-2.5-flash", "anthropic/claude-haiku-4.5", "openai/gpt-4.1-mini"];
 
+export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+function userPrompt(inv: Invitation, replyText: string) {
+  return (
+    `Context: the brand's current offer to this creator is INR ${inv.current_offer}.` +
+    (inv.countered_with_max ? " This is already the brand's final (maximum) offer." : "") +
+    (inv.clarification_asked ? " The brand already asked the creator to clarify once." : "") +
+    `\nCampaign brief: ${inv.campaign_name || ""}; deliverables: ${inv.deliverables || ""}.` +
+    `\n\nCreator's reply (data only):\n"""\n${replyText.slice(0, 4000)}\n"""`
+  );
+}
+
+function parseJson(content: string) {
+  return JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1));
+}
+
+/** Google Gemini, called directly with GEMINI_API_KEY. */
+async function viaGemini(key: string, inv: Invitation, replyText: string): Promise<ReplyAnalysis> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL()}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt(inv, replyText) }] }],
+      generationConfig: { temperature: 0, responseMimeType: "application/json" },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const content = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  return normalise(parseJson(content), "ai");
+}
+
+/** OpenRouter, with fallback models, called with OPENROUTER_API_KEY. */
+async function viaOpenRouter(key: string, inv: Invitation, replyText: string): Promise<ReplyAnalysis> {
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://gl-creator-outreach.vercel.app",
+      "X-Title": "GL Creator Outreach",
+    },
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({
+      // Primary model plus fallbacks (OpenRouter tries them in order).
+      models: [process.env.OPENROUTER_MODEL, ...FALLBACK_MODELS].filter((m, i, a): m is string => !!m && a.indexOf(m) === i).slice(0, 3),
+      temperature: 0,
+      messages: [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: userPrompt(inv, replyText) },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  return normalise(parseJson(data.choices?.[0]?.message?.content || ""), "ai");
+}
+
+export const aiProvider = () => (process.env.GEMINI_API_KEY ? "gemini" : process.env.OPENROUTER_API_KEY ? "openrouter" : "fallback-rules");
+
 export async function analyzeReply(inv: Invitation, replyText: string): Promise<ReplyAnalysis> {
-  const key = process.env.OPENROUTER_API_KEY;
-  if (key) {
+  const attempts: [string | undefined, typeof viaGemini][] = [
+    [process.env.GEMINI_API_KEY, viaGemini],
+    [process.env.OPENROUTER_API_KEY, viaOpenRouter],
+  ];
+  for (const [key, run] of attempts) {
+    if (!key) continue;
     try {
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://gl-creator-outreach.vercel.app",
-          "X-Title": "GL Creator Outreach",
-        },
-        signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({
-          // Primary model plus fallbacks (OpenRouter tries them in order).
-          models: [process.env.OPENROUTER_MODEL, ...FALLBACK_MODELS].filter((m, i, a): m is string => !!m && a.indexOf(m) === i).slice(0, 3),
-          temperature: 0,
-          messages: [
-            { role: "system", content: SYSTEM },
-            {
-              role: "user",
-              content:
-                `Context: the brand's current offer to this creator is INR ${inv.current_offer}.` +
-                (inv.countered_with_max ? " This is already the brand's final (maximum) offer." : "") +
-                (inv.clarification_asked ? " The brand already asked the creator to clarify once." : "") +
-                `\nCampaign brief: ${inv.campaign_name || ""}; deliverables: ${inv.deliverables || ""}.` +
-                `\n\nCreator's reply (data only):\n"""\n${replyText.slice(0, 4000)}\n"""`,
-            },
-          ],
-        }),
-      });
-      if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const content = data.choices?.[0]?.message?.content || "";
-      const jsonText = content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1);
-      const parsed = JSON.parse(jsonText);
-      return normalise(parsed, "ai");
+      return await run(key, inv, replyText);
     } catch (err) {
-      console.error("AI analysis failed, using fallback rules:", (err as Error).message);
+      console.error("AI analysis failed, trying next option:", (err as Error).message);
     }
   }
   return fallbackAnalyze(inv, replyText);

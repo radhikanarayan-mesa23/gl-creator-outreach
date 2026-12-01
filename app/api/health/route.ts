@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { emailMode } from "@/lib/email";
 import { timers } from "@/lib/engine";
 import { json } from "@/lib/http";
-import { FALLBACK_MODELS } from "@/lib/ai";
+import { FALLBACK_MODELS, GEMINI_MODEL } from "@/lib/ai";
 import { dbUrl } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     email_mode: emailMode(),
     email_from: process.env.EMAIL_FROM || null,
     inbound_domain: process.env.INBOUND_DOMAIN || null,
-    ai: process.env.OPENROUTER_API_KEY ? `openrouter:${process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini"}` : "fallback-rules",
+    ai: process.env.GEMINI_API_KEY ? `gemini:${GEMINI_MODEL()}` : process.env.OPENROUTER_API_KEY ? `openrouter:${process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini"}` : "fallback-rules",
     database: dbUrl() ? "neon" : "memory",
     timers_minutes: timers(),
   };

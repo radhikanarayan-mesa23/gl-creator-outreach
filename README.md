@@ -53,7 +53,7 @@ Excel workbook with two sheets (see `public/GL_Input_Template.xlsx`):
 
 ## Stack
 
-Next.js 15 (App Router) on Vercel · Neon Postgres · Resend (send + receive) · OpenRouter LLM · exceljs.
+Next.js 15 (App Router) on Vercel · Neon Postgres · Resend (send + receive) · Gemini or OpenRouter LLM · exceljs.
 
 Replies are routed by plus-addressed reply-to (`reply+<invitation-uuid>@inbound-domain`), with a fallback match on `[INV-xxx]` in the subject plus the sender address.
 
