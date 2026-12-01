@@ -45,6 +45,8 @@ export interface CreatorCommunityArcProps {
   onCategoryChange?: (categoryId: string) => void;
   onCtaClick?: (activeCategoryId: string) => void;
   className?: string;
+  /** Replaces the call-to-action link, e.g. an upload box placed right in the hero. */
+  children?: React.ReactNode;
 }
 
 /* ----------------------------- illustrations ----------------------------- */
@@ -216,6 +218,7 @@ export function CreatorCommunityArc({
   onCategoryChange,
   onCtaClick,
   className,
+  children,
 }: CreatorCommunityArcProps) {
   const safeCategories = categories.length > 0 ? categories : OUTREACH_CATEGORIES;
   const resolveId = React.useCallback(
@@ -442,7 +445,9 @@ export function CreatorCommunityArc({
             })}
           </div>
 
-          {ctaLabel && ctaHref && (
+          {children ? (
+            <div id="upload" className="mt-10 w-full max-w-2xl scroll-mt-24 text-left">{children}</div>
+          ) : ctaLabel && ctaHref && (
             <a
               href={ctaHref}
               onClick={() => onCtaClick?.(active.id)}
