@@ -83,7 +83,7 @@ class NeonRepo implements Repo {
     return rows.length === 1;
   }
   async listActiveCampaigns() {
-    return (await this.q("select * from glowleaf_campaigns where status = 'active'")) as unknown as Campaign[];
+    return (await this.q("select * from glowleaf_campaigns where status = 'active' or (status = 'completed' and summary_text is null)")) as unknown as Campaign[];
   }
   async insertInvitations(rows: Partial<Invitation>[]) {
     const out: Invitation[] = [];
@@ -165,7 +165,7 @@ class MemoryRepo implements Repo {
     return true;
   }
   async listActiveCampaigns() {
-    return this.campaigns.filter((c) => c.status === "active").map((c) => ({ ...c }));
+    return this.campaigns.filter((c) => c.status === "active" || (c.status === "completed" && !c.summary_text)).map((c) => ({ ...c }));
   }
   async insertInvitations(rows: Partial<Invitation>[]) {
     const out = rows.map(

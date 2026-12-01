@@ -1,6 +1,6 @@
 import { getRepo } from "./db";
 import { analyzeReply, stripQuoted } from "./ai";
-import { replyToFor, sendEmail, templates } from "./email";
+import { replyToFor, sendEmail, templates, type SummaryDetail } from "./email";
 import type { ParsedRoster } from "./roster";
 import type { Campaign, FinalStatus, Invitation, Message, ReplyAnalysis } from "./types";
 
@@ -277,13 +277,13 @@ const LABEL: Partial<Record<string, string>> = {
   decline: "Polite decline sent",
   holding: "Holding reply sent (escalated to manager)",
 };
-const fmtWhen = (iso: string) =>
+const fmtWhen = (iso: string | Date) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** Whole conversation with one creator, oldest first, for the manager summary. */
 export function storyOf(inv: Invitation, msgs: Message[]) {
   const out: { when: string; who: "GL" | "Creator"; label: string; text?: string }[] = [];
-  const mine = msgs.filter((m) => m.invitation_id === inv.id && m.kind !== "escalation").sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const mine = msgs.filter((m) => m.invitation_id === inv.id && m.kind !== "escalation").sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   for (const m of mine) {
     if (m.direction === "in") {
       const a = m.ai as { intent?: string; fee?: number | null; asks_exclusivity?: boolean; asks_usage_rights?: boolean } | null;
@@ -310,12 +310,14 @@ export function summaryLine(inv: Invitation) {
 export async function maybeFinishCampaign(campaignId: string): Promise<boolean> {
   const repo = getRepo();
   const c = await repo.getCampaign(campaignId);
-  if (!c || c.status !== "active" || c.summary_sent_at) return false;
+  if (!c) return false;
+  const stuck = c.status === "completed" && !c.summary_text; // claimed earlier but the email never went out
+  if (!stuck && (c.status !== "active" || c.summary_sent_at)) return false;
   const invs = await repo.listInvitations(campaignId);
   if (invs.some((i) => i.state !== "final")) return false;
 
   // Claim the campaign first (atomic) so the summary is only sent once.
-  if (!(await repo.claimCampaignForSummary(campaignId))) return false;
+  if (!stuck && !(await repo.claimCampaignForSummary(campaignId))) return false;
 
   const byManager = new Map<string, Invitation[]>();
   for (const i of invs) {
@@ -327,8 +329,13 @@ export async function maybeFinishCampaign(campaignId: string): Promise<boolean> 
     list.sort((a, b) => a.invite_id.localeCompare(b.invite_id, undefined, { numeric: true }));
     const lines = list.map(summaryLine);
     allText.push(lines.join("\n"));
-    const msgs = await repo.listMessages(campaignId);
-    const details = list.map((inv) => ({ inv, events: storyOf(inv, msgs) }));
+    let details: SummaryDetail[] = [];
+    try {
+      const msgs = await repo.listMessages(campaignId);
+      details = list.map((inv) => ({ inv, events: storyOf(inv, msgs) }));
+    } catch (err) {
+      console.error("summary story failed, sending short summary", err);
+    }
     await sendEmail({ ...templates.summary(lines, details), to: mgr, kind: "summary", campaignId });
   }
   await repo.updateCampaign(campaignId, { summary_text: allText.join("\n") });
