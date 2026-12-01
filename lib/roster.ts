@@ -99,7 +99,7 @@ export async function parseRosterBuffer(buf: ArrayBuffer | Buffer): Promise<Rost
   } catch {
     return {
       ok: false,
-      errors: ["The file could not be read as an Excel (.xlsx) workbook. Please upload the roster using the Petalpost template."],
+      errors: ["The file could not be read as an Excel (.xlsx) workbook. Please upload the roster using the GL template."],
       roster: null,
       managerEmails: [],
     };

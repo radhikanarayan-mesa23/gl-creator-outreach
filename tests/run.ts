@@ -156,7 +156,7 @@ async function test(name: string, fn: () => Promise<void>) {
     setRepo(repo);
     const r = await parseRosterBuffer(await book([{ name: "Creators", rows: creators }, { name: "Invitations", rows: [IH, inv("INV-001", "C001")] }]));
     const { invitations } = await startCampaign(r.roster!, "t.xlsx");
-    const res = await handleReply(invitations[0].id, "Yes, confirmed! Excited to work with Petalpost.");
+    const res = await handleReply(invitations[0].id, "Yes, confirmed! Excited to work with GL.");
     assert.equal(res.status, "CONFIRMED");
     assert.equal((await repo.getInvitation(invitations[0].id))!.agreed_fee, 10000);
   });

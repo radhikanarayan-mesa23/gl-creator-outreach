@@ -37,8 +37,8 @@ export async function analyzeReply(inv: Invitation, replyText: string): Promise<
         headers: {
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://petalpost-creator-outreach.vercel.app",
-          "X-Title": "Petalpost Creator Outreach",
+          "HTTP-Referer": "https://gl-creator-outreach.vercel.app",
+          "X-Title": "GL Creator Outreach",
         },
         signal: AbortSignal.timeout(20000),
         body: JSON.stringify({

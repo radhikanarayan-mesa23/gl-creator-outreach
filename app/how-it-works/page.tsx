@@ -1,4 +1,4 @@
-export const metadata = { title: "How it works · Petalpost Creator Desk" };
+export const metadata = { title: "How it works · GL Creator Outreach" };
 
 const stages = ["Trigger", "Input", "Context", "Processing", "AI", "Output"];
 const actors: { name: string; role: string; cells: (string | null)[] }[] = [
@@ -14,7 +14,7 @@ const actors: { name: string; role: string; cells: (string | null)[] }[] = [
   },
   {
     name: "Rules engine (code)",
-    role: "Applies Petalpost's fee and follow-up rules",
+    role: "Applies GL's fee and follow-up rules",
     cells: ["Cron tick every minute", null, "Loads std fee, max fee, offer, flags, brief", "Decides: confirm / counter once at max / polite no / clarify once / escalate / remind once / NO_RESPONSE", null, "Chooses the email template"],
   },
   {

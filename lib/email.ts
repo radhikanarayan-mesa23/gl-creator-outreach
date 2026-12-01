@@ -5,7 +5,7 @@ import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, q
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
 
 export const emailMode = () => (process.env.RESEND_API_KEY ? "live" : "mock");
-const FROM = () => process.env.EMAIL_FROM || "Petalpost Partnerships <outreach@petalpost.example>";
+const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <outreach@gl.example>";
 
 /** Address creators reply to. Plus-addressing lets us route each reply to its invitation. */
 export function replyToFor(inv: Pick<Invitation, "id">): string | undefined {
@@ -105,9 +105,9 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const inrH = (n: number) => `&#8377;${n.toLocaleString("en-IN")}`;
 const first = (inv: Invitation) => (inv.creator_name || "there").split(" ")[0];
-const sign = "\n\nWarm regards,\nPetalpost Partnerships\nPetalpost Skincare, Mumbai";
-const signH = p(`Warm regards,<br><b>Petalpost Partnerships</b>`);
-const camp = (inv: Invitation) => inv.campaign_name || "Petalpost campaign";
+const sign = "\n\nWarm regards,\nGL Partnerships\nGL Skincare, Mumbai";
+const signH = p(`Warm regards,<br><b>GL Partnerships</b>`);
+const camp = (inv: Invitation) => inv.campaign_name || "GL campaign";
 
 function briefBlock(inv: Invitation) {
   return [`Campaign: ${inv.campaign_name || "-"}`, `Deliverables: ${inv.deliverables || "-"}`, `Posting deadline: ${inv.post_deadline || "-"}`].join("\n");
@@ -144,14 +144,14 @@ export const templates = {
     return {
       subject,
       text:
-        `Hi ${first(inv)},\n\nWe'd love to have you on our next Petalpost campaign.\n\n${briefBlock(inv)}\n` +
+        `Hi ${first(inv)},\n\nWe'd love to have you on our next GL campaign.\n\n${briefBlock(inv)}\n` +
         `Fee: ${inr(inv.standard_fee)}\n\n` +
         `Could you reply to this email to let us know if you're in at ${inr(inv.standard_fee)}? ` +
         `A simple "Yes, confirmed" is all we need.` +
         sign,
       html: creatorMail(inv, "Collaboration invite", `${camp(inv)}: ${inr(inv.standard_fee)} for ${inv.deliverables || "a post"}. Are you in?`,
         badge("Invitation", "brand") + h(`Hi ${esc(first(inv))}, want to glow with us?`) +
-        p(`We'd love to have you on our next Petalpost campaign. Here's the brief:`) +
+        p(`We'd love to have you on our next GL campaign. Here's the brief:`) +
         briefFacts(inv, "Your fee", inv.standard_fee) +
         p(`Are you in at <b>${inrH(inv.standard_fee)}</b>? A simple “Yes, confirmed” is all we need.`) +
         replyButtons(inv, subject, { label: `Yes, I'm in at ${inr(inv.standard_fee)}`, body: `Yes, confirmed at ${inr(inv.standard_fee)}.` }) +
@@ -272,7 +272,7 @@ export const templates = {
       `Why this is escalated: ${reason}\n\n` +
       `The system has neither agreed to nor refused this request, and has told the creator you'll be in touch.\n\n` +
       `Creator's reply:\n----------------\n${creatorText.trim()}\n----------------\n\n` +
-      `- Petalpost creator outreach`,
+      `- GL creator outreach`,
     html: layout({
       audience: "manager", kicker: "Needs your decision", inviteId: inv.invite_id, preheader: `${inv.creator_name || inv.creator_id}: ${reason}`,
       body:
@@ -321,14 +321,14 @@ export const templates = {
     subject: "Creator outreach: roster file has problems",
     text:
       `Hi,\n\nThe creator roster${fileName ? ` "${fileName}"` : ""} could not be processed, so no emails were sent to any creator.\n\n` +
-      `Please fix the following and upload it again:\n\n${errors.map((e) => `- ${e}`).join("\n")}\n\n- Petalpost creator outreach`,
+      `Please fix the following and upload it again:\n\n${errors.map((e) => `- ${e}`).join("\n")}\n\n- GL creator outreach`,
     html: layout({
       audience: "manager", kicker: "Upload problem", preheader: `${errors.length} problem(s) found. Nothing was sent to creators.`,
       body:
         badge("Roster rejected", "bad") + h(`We couldn't process that roster`) +
         p(`The file${fileName ? ` <b>${esc(fileName)}</b>` : ""} has ${errors.length} problem(s), so <b>no emails were sent to any creator</b>.`) +
         callout(`<ul style="margin:0;padding-left:18px;">${errors.map((e) => `<li style="margin:4px 0;">${esc(e)}</li>`).join("")}</ul>`, "bad", "Fix these and upload again") +
-        p(`Use the Petalpost template: a <b>Creators</b> sheet and an <b>Invitations</b> sheet.`),
+        p(`Use the GL template: a <b>Creators</b> sheet and an <b>Invitations</b> sheet.`),
     }),
   }),
 };

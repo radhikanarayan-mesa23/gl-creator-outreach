@@ -72,7 +72,7 @@ export default function Uploader() {
         <button className="btn" disabled={!file || busy} onClick={submit} aria-busy={busy}>
           {busy ? <><span className="spin" aria-hidden="true" /> Checking &amp; sending…</> : "Start outreach →"}
         </button>
-        <a href="/Petalpost_Input_Template.xlsx" className="btn ghost sm" download>Download template</a>
+        <a href="/GL_Input_Template.xlsx" className="btn ghost sm" download>Download template</a>
       </div>
       <div aria-live="polite" role="status">
         {resp && !resp.ok && (

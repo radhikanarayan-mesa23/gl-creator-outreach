@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import TopBar from "./topbar";
 
 export const metadata: Metadata = {
-  title: "Petalpost · Creator Desk",
+  title: "GL Creator Outreach",
   description: "Upload a campaign roster and lock creator collaborations in a day.",
 };
 export const viewport: Viewport = {
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip" href="#main">Skip to content</a>
         <TopBar />
         <main id="main">{children}</main>
-        <footer className="foot">Petalpost Skincare · Mumbai</footer>
+        <footer className="foot">GL Skincare · Mumbai</footer>
       </body>
     </html>
   );

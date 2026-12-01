@@ -152,7 +152,7 @@ a{color:#1b5e43;}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td bgcolor="#1b5e43" style="border-radius:4px 4px 0 0;background:#1b5e43;border:0;padding:22px 32px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-        <td style="font:700 20px/1 ${DISPLAY};color:#ffffff;letter-spacing:.02em;">Petalpost</td>
+        <td style="font:700 20px/1 ${DISPLAY};color:#ffffff;letter-spacing:.02em;">GL</td>
         <td align="right" style="font:600 11px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:#d5e6da;">${esc(o.kicker)}</td>
       </tr></table>
     </td></tr>
@@ -161,7 +161,7 @@ a{color:#1b5e43;}
     </td></tr>
     <tr><td class="foot" align="center" style="padding:20px 12px 0;font:12.5px/1.6 ${SANS};color:#4a5a52;">
       ${o.inviteId ? `Reference <span style="font-family:${MONO};font-weight:600;">${esc(o.inviteId)}</span>. Keep it in the subject when you reply.<br>` : ""}
-      ${o.audience === "creator" ? "Petalpost Skincare · Mumbai · Creator partnerships" : "Petalpost creator outreach · automated report for the brand manager"}
+      ${o.audience === "creator" ? "GL Skincare · Mumbai · Creator partnerships" : "GL creator outreach · automated report for the brand manager"}
     </td></tr>
   </table>
 </td></tr>

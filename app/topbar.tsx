@@ -20,8 +20,8 @@ export default function TopBar() {
 
   return (
     <header className="top glass">
-      <a href="/" className="brand" aria-label="Petalpost Creator Desk, home">
-        Petalpost <small>Creator Desk</small>
+      <a href="/" className="brand" aria-label="GL Creator Outreach, home">
+        GL <small>Creator Outreach</small>
       </a>
       <nav className="nav" aria-label="Main">
         <a href="/" aria-current={path === "/" ? "page" : undefined}>Upload</a>

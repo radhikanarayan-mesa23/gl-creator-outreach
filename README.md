@@ -1,6 +1,6 @@
-# Petalpost Creator Outreach
+# GL Creator Outreach
 
-Mesa T2 mid-term build (AI with Mihirr Sose), Section B: **Locking Creator Collaborations at Petalpost**.
+Mesa T2 mid-term build (AI with Mihirr Sose), Section B: **Locking Creator Collaborations at GL**.
 
 The brand manager uploads a campaign roster (.xlsx). The app emails every creator their standard fee, reads replies with an LLM, negotiates within the approved maximum using fixed rules, chases non-replies once, escalates off-brief requests, and sends the manager **one** summary when every invitation is settled.
 
@@ -35,7 +35,7 @@ INV-004 | ESCALATED | -
 
 ## Input format
 
-Excel workbook with two sheets (see `public/Petalpost_Input_Template.xlsx`):
+Excel workbook with two sheets (see `public/GL_Input_Template.xlsx`):
 
 - **Creators**: `creator_id, name, email, niche, standard_fee, max_fee`
 - **Invitations**: `invite_id, creator_id, campaign, deliverables, post_deadline, manager_email`
