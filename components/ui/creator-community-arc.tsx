@@ -67,8 +67,8 @@ function CurlyCreatorAvatar() {
       <path d="M25 32c3-9 10-12 15-12s12 3 15 12c-4-4-10-5-15-5s-11 1-15 5z" className="fill-amber-950 dark:fill-amber-900" />
       <circle cx="34.5" cy="36.5" r="2" className="fill-stone-900" />
       <circle cx="45.5" cy="36.5" r="2" className="fill-stone-900" />
-      <circle cx="31" cy="40" r="2.2" className="fill-rose-300/70" />
-      <circle cx="49" cy="40" r="2.2" className="fill-rose-300/70" />
+      <circle cx="31" cy="40" r="2.2" className="fill-blue-300/70" />
+      <circle cx="49" cy="40" r="2.2" className="fill-blue-300/70" />
       <path d="M36 43.5q4 3 8 0" fill="none" strokeWidth="2" strokeLinecap="round" className="stroke-stone-800" />
     </svg>
   );
@@ -109,7 +109,7 @@ function MiniCreatorAvatar() {
   return (
     <svg viewBox="0 0 40 40" className="h-full w-full" role="img" aria-label="Creator avatar">
       <rect width="40" height="40" className="fill-teal-100 dark:fill-teal-950" />
-      <path d="M9 40c0-8 5-12 11-12s11 4 11 12" className="fill-rose-500" />
+      <path d="M9 40c0-8 5-12 11-12s11 4 11 12" className="fill-blue-500" />
       <circle cx="20" cy="18" r="9" className="fill-stone-900" />
       <circle cx="20" cy="19" r="7.5" className="fill-amber-200" />
       <path d="M12.5 17c1-5 5-7 8-7s6 2 7 7c-2-2-5-3-7.5-3s-5.5 1-7.5 3z" className="fill-stone-900" />
@@ -123,10 +123,10 @@ function MiniCreatorAvatar() {
 function OfferEnvelope() {
   return (
     <svg viewBox="0 0 48 48" className="h-full w-full" role="img" aria-label="Offer email">
-      <rect width="48" height="48" rx="8" className="fill-rose-50 dark:fill-stone-900" />
+      <rect width="48" height="48" rx="8" className="fill-blue-50 dark:fill-stone-900" />
       <rect x="7" y="13" width="34" height="23" rx="3" className="fill-white dark:fill-stone-700" />
-      <path d="M7 16l17 12 17-12" fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-fuchsia-900 dark:stroke-rose-300" />
-      <circle cx="24" cy="28" r="4" className="fill-fuchsia-900 dark:fill-rose-300" />
+      <path d="M7 16l17 12 17-12" fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-blue-700 dark:stroke-blue-300" />
+      <circle cx="24" cy="28" r="4" className="fill-blue-700 dark:fill-blue-300" />
     </svg>
   );
 }
@@ -135,11 +135,11 @@ function OfferEnvelope() {
 function SummarySheet() {
   return (
     <svg viewBox="0 0 48 48" className="h-full w-full" role="img" aria-label="Summary sheet">
-      <rect width="48" height="48" rx="8" className="fill-rose-50 dark:fill-stone-900" />
+      <rect width="48" height="48" rx="8" className="fill-blue-50 dark:fill-stone-900" />
       <rect x="11" y="7" width="26" height="34" rx="2" className="fill-white dark:fill-stone-700" />
       {[14, 20, 26, 32].map((y, i) => (
         <g key={y}>
-          <rect x="15" y={y} width="5" height="3" rx="1" className="fill-fuchsia-900 dark:fill-rose-300" />
+          <rect x="15" y={y} width="5" height="3" rx="1" className="fill-blue-700 dark:fill-blue-300" />
           <rect x="23" y={y} width={i % 2 ? 9 : 6} height="3" rx="1" className="fill-stone-300 dark:fill-stone-500" />
         </g>
       ))}

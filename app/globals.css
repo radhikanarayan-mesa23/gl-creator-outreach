@@ -1,5 +1,5 @@
-/* GL Creator Outreach: black, plum and wine on mist. One typeface, flat surfaces.
-   Wine does the talking. Dark is the default; the toggle switches to mist + white. */
+/* GL Creator Outreach: deep navy, royal blue and periwinkle on white. One typeface, flat surfaces.
+   Blue does the talking. Dark is the default; the toggle switches to pale blue + white. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -31,32 +31,32 @@
 
 @layer base {
 :root {
-  --base: #0c0c14; --surface: #16111d; --surface-2: #211528;
-  --ink: #f4f2f7; --ink-2: #d6d2dd; --muted: #a8a2b5;
-  --accent: #642444; --accent-ink: #ffffff; --accent-text: #e3a3c2; --accent-soft: #44142c;
+  --base: #0a1740; --surface: #11235f; --surface-2: #1a3280;
+  --ink: #f1f5ff; --ink-2: #d3def8; --muted: #a6b4d9;
+  --accent: #2f5dd6; --accent-ink: #ffffff; --accent-text: #a9c4ff; --accent-soft: #1f3a8c;
   --good: #7bd9a2; --good-soft: #17301f;
   --mid: #f0b86e; --mid-soft: #3a2a12;
   --bad: #ff9a9a; --bad-soft: #3d1a20;
   --info: #9cc2ff; --info-soft: #1b2744;
   --neutral: #b7b3c4; --neutral-soft: #25222f;
-  --term-bg: #07070c; --term-ink: #ece6f1;
-  --focus: #e3a3c2;
+  --term-bg: #060f33; --term-ink: #e6eeff;
+  --focus: #a9c4ff;
   --font: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --radius: 4px;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --base: #e4e4ec; --surface: #ffffff; --surface-2: #d6d6e2;
-  --ink: #0c0c14; --ink-2: #2a2a3a; --muted: #4f4f63;
-  --accent: #642444; --accent-ink: #ffffff; --accent-text: #642444; --accent-soft: #ead6e0;
+  --base: #eaf0ff; --surface: #ffffff; --surface-2: #d7e3ff;
+  --ink: #0a1740; --ink-2: #1b2a5c; --muted: #41507f;
+  --accent: #2f5dd6; --accent-ink: #ffffff; --accent-text: #2f5dd6; --accent-soft: #dce7ff;
   --good: #146c43; --good-soft: #cfe8d8;
   --mid: #8a4b08; --mid-soft: #f1ddc0;
   --bad: #a3202f; --bad-soft: #f3d3d7;
   --info: #1f4f8a; --info-soft: #d3def0;
   --neutral: #4a4a5a; --neutral-soft: #d9d9e4;
-  --term-bg: #0c0c14; --term-ink: #ece6f1;
-  --focus: #642444;
+  --term-bg: #0a1740; --term-ink: #e6eeff;
+  --focus: #2f5dd6;
   color-scheme: light;
 }
 
@@ -124,8 +124,8 @@ h2.section { font-size: clamp(28px, 4vw, 44px); margin: 120px 0 24px; }
 .drop.has .ico { animation: pop .4s var(--ease); }
 .drop b { display: block; font-size: 20px; letter-spacing: -0.01em; }
 /* ---- upload box: a glow line that travels around the border ---- */
-:root { --glow-a: #e3a3c2; --glow-b: #8a2f5f; }
-:root[data-theme="light"] { --glow-a: #642444; --glow-b: #d27aa8; }
+:root { --glow-a: #a9c4ff; --glow-b: #3f73e6; }
+:root[data-theme="light"] { --glow-a: #2f5dd6; --glow-b: #7fa8ff; }
 .drop { isolation: isolate; border-radius: 10px; }
 .drop::before, .drop::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; z-index: -1;
