@@ -29,6 +29,8 @@ If they both decline and ask not to be contacted, intent is "opt_out".`;
 export const FALLBACK_MODELS = ["google/gemini-3.8-flash", "anthropic/claude-haiku-4.5", "openai/gpt-4.1-mini"];
 
 export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/** Tried in order when a model is overloaded (503) or retired (404). */
+const GEMINI_MODELS = () => [GEMINI_MODEL(), "gemini-flash-latest", "gemini-flash-lite-latest"].filter((m, i, a) => a.indexOf(m) === i);
 
 function userPrompt(inv: Invitation, replyText: string) {
   return (
@@ -44,33 +46,31 @@ function parseJson(content: string) {
   return JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1));
 }
 
-/** Google Gemini, called directly with GEMINI_API_KEY. Retries twice (1s, 2s backoff) on 429/5xx. */
+/** Google Gemini, called directly with GEMINI_API_KEY. One try per model, then the next model. */
 async function viaGemini(key: string, inv: Invitation, replyText: string): Promise<ReplyAnalysis> {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: userPrompt(inv, replyText) }] }],
     generationConfig: { temperature: 0, responseMimeType: "application/json" },
   });
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL()}:generateContent`;
-  let lastErr = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * attempt));
-    const res = await fetch(url, {
+  const errors: string[] = [];
+  for (const model of GEMINI_MODELS()) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(6000),
       body,
     }).catch((e: Error) => e);
-    if (res instanceof Error) { lastErr = res.message; continue; }
+    if (res instanceof Error) { errors.push(`${model}: ${res.message}`); continue; }
     if (res.ok) {
       const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const content = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
       return normalise(parseJson(content), "ai");
     }
-    lastErr = `Gemini HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`;
-    if (res.status !== 429 && res.status < 500) break; // permanent error: do not retry
+    errors.push(`${model}: HTTP ${res.status} ${(await res.text().catch(() => "")).slice(0, 120)}`);
+    if (res.status === 400 || res.status === 401 || res.status === 403) break; // bad key or request: other models will not help
   }
-  throw new Error(lastErr);
+  throw new Error("Gemini failed: " + errors.join(" | "));
 }
 
 /** OpenRouter, with fallback models, called with OPENROUTER_API_KEY. */
