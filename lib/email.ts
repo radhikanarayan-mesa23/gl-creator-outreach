@@ -2,6 +2,7 @@ import { resendKey } from "./http";
 import { getRepo } from "./db";
 import type { Invitation, MessageKind } from "./types";
 import { statusTone } from "./emailHtml";
+import { gmailConfigured, sendViaGmail } from "./gmail";
 
 export interface SummaryEvent { when: string; who: "GL" | "Creator"; label: string; text?: string }
 export interface SummaryDetail { inv: Invitation; events: SummaryEvent[] }
@@ -9,7 +10,7 @@ import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, q
 
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
 
-export const emailMode = () => (resendKey() || brevoKey() || (process.env.SMTP_USER && process.env.SMTP_PASS) ? "live" : "mock");
+export const emailMode = () => (resendKey() || brevoKey() || gmailConfigured() || (process.env.SMTP_USER && process.env.SMTP_PASS) ? "live" : "mock");
 const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <onboarding@resend.dev>";
 
 /** Address creators reply to. Plus-addressing lets us route each reply to its invitation. */
@@ -42,7 +43,7 @@ const rootId = (invId: string) => `<thread-${invId}@gl-outreach.local>`;
 const newId = () => `<${crypto.randomUUID()}@gl-outreach.local>`;
 
 /** Keep every email to a creator in ONE mail thread: same "Re:" subject + Message-ID / In-Reply-To / References. */
-async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?: string; inReplyTo?: string; references?: string }> {
+async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?: string; inReplyTo?: string; references?: string; threadId?: string }> {
   if (!e.invitationId || !e.campaignId || !THREAD_KINDS.includes(e.kind)) return { subject: e.subject };
   if (e.kind === "offer") return { subject: e.subject, messageId: rootId(e.invitationId) };
   try {
@@ -52,7 +53,9 @@ async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?
     const base = root.subject.replace(/^(re:\s*)+/i, "");
     const inbound = msgs.filter((m) => m.direction === "in" && m.delivery?.startsWith("mid:")).map((m) => m.delivery!.slice(4));
     const last = inbound[inbound.length - 1];
+    const gm = root.provider_id?.startsWith("gmail:") ? root.provider_id.split(":")[2] : undefined;
     return {
+      threadId: gm,
       subject: `Re: ${base}`,
       messageId: newId(),
       inReplyTo: last || rootId(e.invitationId),
@@ -66,7 +69,7 @@ async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?
 const brevoKey = () => (process.env.BREVO_API_KEY || "").trim().replace(/^["']|["']$/g, "");
 const smtpConfigured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 
-const fromAddr = () => process.env.EMAIL_FROM || (brevoKey() && process.env.BREVO_SENDER ? `GL Partnerships <${process.env.BREVO_SENDER}>` : smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
+const fromAddr = () => (gmailConfigured() && process.env.GMAIL_USER ? `GL Partnerships <${process.env.GMAIL_USER}>` : "") || process.env.EMAIL_FROM || (brevoKey() && process.env.BREVO_SENDER ? `GL Partnerships <${process.env.BREVO_SENDER}>` : smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
 
 /** Brevo transactional API: sends from one verified sender address to ANY recipient (no domain needed). */
 async function sendViaBrevo(e: OutgoingEmail, th: Awaited<ReturnType<typeof threaded>>) {
@@ -124,7 +127,17 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
   let providerId: string | undefined;
   let result: { ok: boolean; id?: string; error?: string } = { ok: true };
 
-  if (useSmtp || brevoKey()) {
+  if (gmailConfigured()) {
+    try {
+      const g = await sendViaGmail({ from: fromAddr(), to: e.to, subject: e.subject, text: e.text, html: e.html, inReplyTo: th.inReplyTo, references: th.references, threadId: th.threadId });
+      providerId = `gmail:${g.id}:${g.threadId}`;
+      delivery = "sent";
+      result = { ok: true, id: providerId };
+    } catch (err) {
+      delivery = `failed: ${(err as Error).message}`;
+      result = { ok: false, error: (err as Error).message };
+    }
+  } else if (useSmtp || brevoKey()) {
     try {
       providerId = useSmtp ? await sendViaSmtp(e, th) : await sendViaBrevo(e, th);
       delivery = "sent";

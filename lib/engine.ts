@@ -1,5 +1,6 @@
 import { getRepo } from "./db";
 import { analyzeReply, stripQuoted } from "./ai";
+import { gmailConfigured } from "./gmail";
 import { replyToFor, sendEmail, templates, type SummaryDetail } from "./email";
 import type { ParsedRoster } from "./roster";
 import type { Campaign, FinalStatus, Invitation, Message, ReplyAnalysis } from "./types";
@@ -59,7 +60,7 @@ export async function startCampaign(roster: ParsedRoster, fileName: string | nul
   for (const inv of invitations) {
     try {
       const t = templates.offer(inv);
-      const r = await sendEmail({ ...t, to: inv.creator_email, kind: "offer", campaignId: campaign.id, invitationId: inv.id, replyTo: replyToFor(inv) });
+      const r = await sendEmail({ ...t, to: inv.creator_email, kind: "offer", campaignId: campaign.id, invitationId: inv.id, replyTo: gmailConfigured() ? undefined : replyToFor(inv) });
       if (!r.ok) failed.push({ invite_id: inv.invite_id, email: inv.creator_email, error: r.error || "send failed" });
     } catch (err) {
       failed.push({ invite_id: inv.invite_id, email: inv.creator_email, error: (err as Error).message });
@@ -260,7 +261,7 @@ export async function tick(now = Date.now()) {
         if (await repo.updateInvitation(inv.id, inv.version, { reminder_sent: true, awaiting_since: new Date(now).toISOString() })) {
           if (!inv.opted_out) {
             const tpl = templates.reminder(inv);
-            await sendEmail({ ...tpl, to: inv.creator_email, kind: "reminder", campaignId: c.id, invitationId: inv.id, replyTo: replyToFor(inv) });
+            await sendEmail({ ...tpl, to: inv.creator_email, kind: "reminder", campaignId: c.id, invitationId: inv.id, replyTo: gmailConfigured() ? undefined : replyToFor(inv) });
           }
           report.push(`${inv.invite_id}: reminder sent`);
         }
