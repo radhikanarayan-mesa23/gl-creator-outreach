@@ -28,9 +28,9 @@ If they both decline and ask not to be contacted, intent is "opt_out".`;
 
 export const FALLBACK_MODELS = ["google/gemini-3.8-flash", "anthropic/claude-haiku-4.5", "openai/gpt-4.1-mini"];
 
-export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-flash-latest";
 /** Tried in order when a model is overloaded (503) or retired (404). */
-const GEMINI_MODELS = () => [GEMINI_MODEL(), "gemini-flash-latest", "gemini-flash-lite-latest"].filter((m, i, a) => a.indexOf(m) === i);
+const GEMINI_MODELS = () => [GEMINI_MODEL(), "gemini-3.8-flash", "gemini-flash-lite-latest"].filter((m, i, a) => a.indexOf(m) === i);
 
 function userPrompt(inv: Invitation, replyText: string) {
   return (
