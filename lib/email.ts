@@ -127,18 +127,26 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
   let providerId: string | undefined;
   let result: { ok: boolean; id?: string; error?: string } = { ok: true };
 
+  let handled = false;
+  let gmailError = "";
   if (gmailConfigured()) {
     try {
       const g = await sendViaGmail({ from: fromAddr(), to: e.to, subject: e.subject, text: e.text, html: e.html, inReplyTo: th.inReplyTo, references: th.references, threadId: th.threadId });
       providerId = `gmail:${g.id}:${g.threadId}`;
       delivery = "sent";
       result = { ok: true, id: providerId };
+      handled = true;
     } catch (err) {
-      delivery = `failed: ${(err as Error).message}`;
-      result = { ok: false, error: (err as Error).message };
+      // Gmail is the first choice; if it fails (token expired, etc.) fall through to the next provider so sending never stops.
+      gmailError = (err as Error).message;
+      console.error("Gmail send failed, falling back:", gmailError);
     }
-  } else if (useSmtp || brevoKey()) {
+  }
+  if (!handled && (useSmtp || brevoKey())) {
+    handled = true;
     try {
+      // Replies need to reach us: when Gmail isn't the sender, route them through the inbound address.
+      if (!e.replyTo && e.invitationId && process.env.INBOUND_DOMAIN) e = { ...e, replyTo: `reply+${e.invitationId}@${process.env.INBOUND_DOMAIN}` };
       providerId = useSmtp ? await sendViaSmtp(e, th) : await sendViaBrevo(e, th);
       delivery = "sent";
       result = { ok: true, id: providerId };
@@ -146,7 +154,9 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
       delivery = `failed: ${(err as Error).message}`;
       result = { ok: false, error: (err as Error).message };
     }
-  } else if (emailMode() === "live") {
+  }
+  if (!handled && resendKey()) {
+    handled = true;
     try {
       // Resend allows ~2 requests/second: space calls out and retry on 429.
       let res: Response | null = null;
@@ -189,6 +199,11 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
       delivery = `failed: ${(err as Error).message}`;
       result = { ok: false, error: (err as Error).message };
     }
+  }
+
+  if (!handled && gmailError) {
+    delivery = `failed: ${gmailError}`;
+    result = { ok: false, error: gmailError };
   }
 
   try {
