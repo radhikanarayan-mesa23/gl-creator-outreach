@@ -63,7 +63,7 @@ async function threaded(e: OutgoingEmail): Promise<{ subject: string; messageId?
   }
 }
 
-const brevoKey = () => process.env.BREVO_API_KEY || "";
+const brevoKey = () => (process.env.BREVO_API_KEY || "").trim().replace(/^["']|["']$/g, "");
 const smtpConfigured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 
 const fromAddr = () => process.env.EMAIL_FROM || (brevoKey() && process.env.BREVO_SENDER ? `GL Partnerships <${process.env.BREVO_SENDER}>` : smtpConfigured() ? `GL Partnerships <${process.env.SMTP_USER}>` : "GL Partnerships <onboarding@resend.dev>");
