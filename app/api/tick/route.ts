@@ -1,0 +1,20 @@
+import { tick } from "@/lib/engine";
+import { pollReceived } from "@/lib/inbound";
+import { json } from "@/lib/http";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/** Runs every minute (Supabase pg_cron) and whenever the dashboard is open. Idempotent. */
+async function run() {
+  try {
+    const inbound = await pollReceived().catch((e) => [{ ok: false, error: (e as Error).message }]);
+    const report = await tick();
+    return json({ ok: true, report, inbound_processed: inbound.length });
+  } catch (err) {
+    return json({ ok: false, error: (err as Error).message }, 500);
+  }
+}
+export const GET = run;
+export const POST = run;
