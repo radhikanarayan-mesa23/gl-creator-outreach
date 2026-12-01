@@ -1,3 +1,4 @@
+import { resendKey } from "./http";
 import { getRepo } from "./db";
 import { handleReply } from "./engine";
 import type { Invitation } from "./types";
@@ -39,7 +40,7 @@ interface ReceivedEmail {
 
 async function fetchReceived(id: string): Promise<ReceivedEmail | null> {
   const res = await fetch(`https://api.resend.com/emails/receiving/${id}`, {
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+    headers: { Authorization: `Bearer ${resendKey()}` },
   });
   if (!res.ok) return null;
   return (await res.json()) as ReceivedEmail;
@@ -77,9 +78,9 @@ export async function processReceivedEmail(emailId: string, hint?: Partial<Recei
 
 /** Safety net if the webhook is missed: poll recent received emails. */
 export async function pollReceived(limit = 50) {
-  if (!process.env.RESEND_API_KEY) return [];
+  if (!resendKey()) return [];
   const res = await fetch(`https://api.resend.com/emails/receiving?limit=${limit}`, {
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+    headers: { Authorization: `Bearer ${resendKey()}` },
   });
   if (!res.ok) return [];
   const data = (await res.json()) as { data?: ReceivedEmail[] };

@@ -1,11 +1,12 @@
+import { resendKey } from "./http";
 import { getRepo } from "./db";
 import type { Invitation, MessageKind } from "./types";
 import { badge, buttons, callout, codeBlock, esc, facts, h, layout, mailto, p, quote, stats, summaryTable } from "./emailHtml";
 
 /** OUTPUT step: send an email via Resend (or log it in mock mode) and record it. */
 
-export const emailMode = () => (process.env.RESEND_API_KEY ? "live" : "mock");
-const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <outreach@gl.example>";
+export const emailMode = () => (resendKey() ? "live" : "mock");
+const FROM = () => process.env.EMAIL_FROM || "GL Partnerships <onboarding@resend.dev>";
 
 /** Address creators reply to. Plus-addressing lets us route each reply to its invitation. */
 export function replyToFor(inv: Pick<Invitation, "id">): string | undefined {
@@ -46,7 +47,7 @@ export async function sendEmail(e: OutgoingEmail): Promise<{ ok: boolean; id?: s
         res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          Authorization: `Bearer ${resendKey()}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({

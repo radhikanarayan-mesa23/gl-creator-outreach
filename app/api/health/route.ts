@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { emailMode } from "@/lib/email";
 import { timers } from "@/lib/engine";
-import { json } from "@/lib/http";
+import { json, resendKey } from "@/lib/http";
 import { FALLBACK_MODELS, GEMINI_MODEL } from "@/lib/ai";
 import { dbUrl } from "@/lib/db";
 
@@ -19,9 +19,9 @@ export async function GET(req: NextRequest) {
     timers_minutes: timers(),
   };
   if (req.nextUrl.searchParams.get("deep") === "1") {
-    if (process.env.RESEND_API_KEY) {
+    if (resendKey()) {
       try {
-        const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
+        const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${resendKey()}` } });
         const d = (await r.json()) as { data?: { name: string; status: string; capabilities?: unknown; region?: string }[]; message?: string };
         out.resend = r.ok ? (d.data || []).map((x) => ({ name: x.name, status: x.status, capabilities: x.capabilities })) : { error: d.message || r.status };
       } catch (e) {
@@ -29,8 +29,8 @@ export async function GET(req: NextRequest) {
       }
     }
     const emailId = req.nextUrl.searchParams.get("email");
-    if (emailId && /^[0-9a-f-]{36}$/i.test(emailId) && process.env.RESEND_API_KEY) {
-      const r = await fetch(`https://api.resend.com/emails/${emailId}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
+    if (emailId && /^[0-9a-f-]{36}$/i.test(emailId) && resendKey()) {
+      const r = await fetch(`https://api.resend.com/emails/${emailId}`, { headers: { Authorization: `Bearer ${resendKey()}` } });
       const d = (await r.json().catch(() => ({}))) as Record<string, unknown>;
       out.email_status = { http: r.status, last_event: d.last_event, to: d.to, from: d.from, created_at: d.created_at, message: d.message };
     }
