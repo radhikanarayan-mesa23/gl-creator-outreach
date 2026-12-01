@@ -69,8 +69,12 @@ export default function Uploader() {
         )}
       </label>
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn" disabled={!file || busy} onClick={submit} aria-busy={busy}>
-          {busy ? <><span className="spin" aria-hidden="true" /> Checking &amp; sending…</> : "Start outreach →"}
+        <button className="btn upload" disabled={!file || busy} onClick={submit} aria-busy={busy}>
+          {busy ? (
+            <><span className="spin" aria-hidden="true" /> Checking &amp; sending…</>
+          ) : (
+            <>Start Outreach <span className="arr" aria-hidden="true">→</span></>
+          )}
         </button>
         <a href="/GL_Input_Template.xlsx" className="btn ghost sm" download>Download template</a>
       </div>
