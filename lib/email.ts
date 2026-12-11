@@ -424,8 +424,8 @@ export const templates = {
   summary: (lines: string[], details: SummaryDetail[] = []) => {
     const n = (st: string) => lines.filter((l) => l.split("|")[1]?.trim() === st).length;
     const total = lines.reduce((acc, l) => { const f = Number(l.split("|")[2]?.trim()); return Number.isFinite(f) ? acc + f : acc; }, 0);
-    const names = [...new Set(details.map((d) => d.inv.campaign_name))].join(", ");
-    const subject = `[GL Creator Outreach] Summary${names ? `: ${names}` : ""} (${lines.length} of ${lines.length} settled)`;
+    
+    const subject = "Creator outreach summary";
     const headline = (d: SummaryDetail) => {
       const i = d.inv;
       const st = i.status || "NO_RESPONSE";
@@ -436,9 +436,8 @@ export const templates = {
       if (i.outcome_reason?.startsWith("Email bounced")) return `Never reached: ${i.outcome_reason.replace("Email bounced: ", "the email bounced, ")}.`;
       return "Unreplied: no response after the offer and one reminder.";
     };
-    const text =
-      lines.join("\n") + "\n\n" +
-      details.map((d) => `${d.inv.invite_id} ${d.inv.creator_name} (${d.inv.status || "NO_RESPONSE"})\n${headline(d)}\n` + d.events.map((e) => `  ${e.when} - ${e.who}: ${e.label}${e.text ? ` - "${e.text.replace(/\s+/g, " ").slice(0, 300)}"` : ""}`).join("\n")).join("\n\n");
+    // Plain text is exactly the brief's lines (INV-001 | CONFIRMED | 12000); the full per-creator story lives in the HTML part.
+    const text = lines.join("\n");
     const story = (d: SummaryDetail) => {
       const st = d.inv.status || "NO_RESPONSE";
       const rows = d.events

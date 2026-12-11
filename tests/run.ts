@@ -134,7 +134,7 @@ async function test(name: string, fn: () => Promise<void>) {
     ]);
     const sum = repo.messages.filter((m) => m.kind === "summary");
     assert.equal(sum.length, 1);
-    assert.ok(sum[0].subject!.startsWith("[GL Creator Outreach] Summary"));
+    assert.equal(sum[0].subject, "Creator outreach summary");
   });
 
   await test("counter at max then accept -> confirmed at max; opt-out gets no email", async () => {
