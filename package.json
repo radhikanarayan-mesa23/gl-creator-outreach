@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx tests/run.ts"
+    "test": "tsx tests/run.ts && tsx tests/extra.ts",
+    "smoke": "bash tests/smoke.sh"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
