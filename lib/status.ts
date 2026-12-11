@@ -66,7 +66,7 @@ export interface Overview {
 /** Numbers across the most recent campaigns. */
 export async function overview(limit = 10): Promise<Overview> {
   const repo = getRepo();
-  const camps = await repo.listCampaigns(limit);
+  const camps = (await repo.listCampaigns(limit * 3)).filter((c) => c.status !== "rejected").slice(0, limit);
   const o: Overview = {
     totals: { campaigns: camps.length, invitations: 0, CONFIRMED: 0, DECLINED: 0, ESCALATED: 0, NO_RESPONSE: 0, PENDING: 0 },
     emails: { sent: 0, failed: 0, bounced: 0, replies: 0 },
@@ -77,7 +77,7 @@ export async function overview(limit = 10): Promise<Overview> {
     camps.map(async (c) => {
       const [invs, msgs] = await Promise.all([repo.listInvitations(c.id), repo.listMessages(c.id)]);
       const byId = new Map(invs.map((i) => [i.id, i]));
-      const row = { id: c.id, created_at: String(c.created_at), name: invs[0]?.campaign_name || c.file_name || "Campaign", file: c.file_name, status: c.status, total: invs.length, settled: 0, confirmed: 0, declined: 0, escalated: 0, unreplied: 0, pending: 0 };
+      const row = { id: c.id, created_at: new Date(c.created_at as unknown as string).toISOString(), name: invs[0]?.campaign_name || c.file_name || "Campaign", file: c.file_name, status: c.status, total: invs.length, settled: 0, confirmed: 0, declined: 0, escalated: 0, unreplied: 0, pending: 0 };
       for (const i of invs) {
         o.totals.invitations++;
         const s = i.state === "final" ? i.status || "NO_RESPONSE" : "PENDING";
@@ -90,14 +90,14 @@ export async function overview(limit = 10): Promise<Overview> {
         if (m.direction === "in" && m.kind === "reply") o.emails.replies++;
         if (m.direction === "in" && m.kind === "bounce") {
           o.emails.bounced++;
-          o.attention.push({ when: String(m.created_at), campaign_id: c.id, invite: inv?.invite_id || "-", creator: inv?.creator_name || "-", to: m.from_email || "-", what: "Bounced", detail: m.body || "The email could not be delivered." });
-        } else if (m.direction === "out" && m.delivery === "sent") o.emails.sent++;
+          o.attention.push({ when: new Date(m.created_at as unknown as string).toISOString(), campaign_id: c.id, invite: inv?.invite_id || "-", creator: inv?.creator_name || "-", to: m.from_email || "-", what: "Bounced", detail: m.body || "The email could not be delivered." });
+        } else if (m.direction === "out" && m.delivery?.startsWith("sent") && m.invitation_id && ["offer", "reminder", "clarify", "counter", "confirm", "decline", "holding"].includes(m.kind)) o.emails.sent++;
         else if (m.direction === "out" && m.delivery?.startsWith("failed")) {
           o.emails.failed++;
-          o.attention.push({ when: String(m.created_at), campaign_id: c.id, invite: inv?.invite_id || "-", creator: inv?.creator_name || "-", to: m.to_email || "-", what: "Send failed", detail: (m.delivery || "").replace(/^failed:\s*/, "") });
+          o.attention.push({ when: new Date(m.created_at as unknown as string).toISOString(), campaign_id: c.id, invite: inv?.invite_id || "-", creator: inv?.creator_name || "-", to: m.to_email || "-", what: "Send failed", detail: (m.delivery || "").replace(/^failed:\s*/, "") });
         }
         if (inv && inv.status === "ESCALATED" && m.kind === "escalation") {
-          o.attention.push({ when: String(m.created_at), campaign_id: c.id, invite: inv.invite_id || "-", creator: inv.creator_name || "-", to: m.to_email || "-", what: "Needs your decision", detail: inv.outcome_reason || "Escalated to the manager." });
+          o.attention.push({ when: new Date(m.created_at as unknown as string).toISOString(), campaign_id: c.id, invite: inv.invite_id || "-", creator: inv.creator_name || "-", to: m.to_email || "-", what: "Needs your decision", detail: inv.outcome_reason || "Escalated to the manager." });
         }
       }
       o.campaigns.push(row);
